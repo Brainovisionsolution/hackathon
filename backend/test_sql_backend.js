@@ -1,7 +1,9 @@
 const fs = require('fs');
 const assert = require('assert');
+const path = require('path');
+require('dotenv').config({ path: path.join(__dirname, '.env') });
 
-const BASE = process.env.TEST_API_URL || 'http://localhost:3000/api';
+const BASE = process.env.TEST_API_URL || `http://localhost:${process.env.PORT || 3000}/api`;
 
 async function api(path, options = {}, token = null) {
     const headers = {

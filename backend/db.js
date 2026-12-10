@@ -4,22 +4,39 @@ const path = require('path');
 
 require('dotenv').config({ path: path.join(__dirname, '.env') });
 
-const DB_HOST = process.env.DB_HOST || 'localhost';
+const DB_HOST = process.env.DB_HOST;
 const DB_PORT = Number(process.env.DB_PORT || 3306);
-const DB_USER = process.env.DB_USER || 'root';
-const DB_PASSWORD = process.env.DB_PASSWORD || 'MySQL@2026New';
-const DB_NAME = process.env.DB_NAME || 'brainohack_db';
+const DB_USER = process.env.DB_USER;
+const DB_PASSWORD = process.env.DB_PASSWORD;
+const DB_NAME = process.env.DB_NAME;
+const DB_SOCKET = process.env.DB_SOCKET;
+
+if (
+    (!DB_SOCKET && (!DB_HOST || !DB_PORT)) ||
+    !DB_USER ||
+    DB_PASSWORD === undefined ||
+    !DB_NAME
+) {
+    throw new Error('Missing required MySQL environment variables in backend/.env');
+}
 
 const schemaPath = path.resolve(__dirname, 'schema.sql');
 
-const pool = mysql.createPool({
-    host: DB_HOST,
-    port: DB_PORT,
+// Shared MySQL connection configuration (Unix socket when DB_SOCKET is set, otherwise TCP)
+const connectionConfig = {
     user: DB_USER,
     password: DB_PASSWORD,
+    ...(DB_SOCKET
+        ? { socketPath: DB_SOCKET }
+        : { host: DB_HOST, port: DB_PORT }),
+};
+
+const pool = mysql.createPool({
+    ...connectionConfig,
     database: DB_NAME,
     waitForConnections: true,
     connectionLimit: 10,
+    queueLimit: 0,
     decimalNumbers: true,
 });
 
@@ -36,18 +53,23 @@ function toMySqlDateTime(val) {
 }
 
 async function initDatabase() {
-    const bootstrapConn = await mysql.createConnection({
-        host: DB_HOST,
-        port: DB_PORT,
-        user: DB_USER,
-        password: DB_PASSWORD,
-    });
     try {
-        await bootstrapConn.query(
-            `CREATE DATABASE IF NOT EXISTS \`${DB_NAME}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`
-        );
-    } finally {
-        await bootstrapConn.end();
+        await pool.query('SELECT 1');
+    } catch (err) {
+        if (err.code === 'ER_BAD_DB_ERROR') {
+            const bootstrapConn = await mysql.createConnection({
+                ...connectionConfig,
+            });
+            try {
+                await bootstrapConn.query(
+                    `CREATE DATABASE IF NOT EXISTS \`${DB_NAME}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`
+                );
+            } finally {
+                await bootstrapConn.end();
+            }
+        } else {
+            throw err;
+        }
     }
 
     const schemaSql = fs.readFileSync(schemaPath, 'utf8');
@@ -75,15 +97,22 @@ async function initDatabase() {
 
     for (const [table, column, definition] of columnMigrations) {
         const [cols] = await pool.query(
-            `SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? AND COLUMN_NAME = ?`,
+            `SELECT COLUMN_NAME
+             FROM INFORMATION_SCHEMA.COLUMNS
+             WHERE TABLE_SCHEMA = ?
+             AND TABLE_NAME = ?
+             AND COLUMN_NAME = ?`,
             [DB_NAME, table, column]
         );
         if (cols.length === 0) {
-            await pool.query(`ALTER TABLE \`${table}\` ADD COLUMN \`${column}\` ${definition}`);
+            await pool.query(
+                `ALTER TABLE \`${table}\` ADD COLUMN \`${column}\` ${definition}`
+            );
         }
     }
 
     console.log(`Connected to MySQL database "${DB_NAME}" and verified schema.`);
+    console.log(`Connection mode: ${DB_SOCKET ? 'Unix Socket' : 'TCP'}`);
 }
 
 const initPromise = initDatabase().catch((err) => {
