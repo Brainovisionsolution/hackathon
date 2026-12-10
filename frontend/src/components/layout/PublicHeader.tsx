@@ -27,6 +27,8 @@ export function PublicHeader({ variant = "landing", activeAuthPage }: PublicHead
       ? "/admin"
       : role === "organizer"
       ? "/organizer"
+      : role === "food_distributor"
+      ? "/food-distributor"
       : role === "jury"
       ? "/jury"
       : "/student";

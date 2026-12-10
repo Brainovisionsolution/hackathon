@@ -21,6 +21,7 @@ import {
   useCreateSubmission, useCreateInviteLink,
 } from "@/hooks/useData";
 import { CountdownTimer } from "@/components/CountdownTimer";
+import { StudentFoodPassCard } from "@/components/student/StudentFoodPassCard";
 import { API_URL, fetchApi } from "@/integrations/api";
 import { isEvaluableSlot, SLOT_TYPE_OPTIONS, SlotType } from "@/lib/scheduleUtils";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -352,7 +353,7 @@ export default function StudentDashboard() {
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 bg-background/40 p-1 rounded-xl border border-border/40 w-full sm:w-fit">
+          <div className="flex items-center gap-2 bg-background/40 p-1 rounded-xl border border-border/40 w-fit">
             {(["before", "during", "after"] as JourneyStage[]).map((stage) => (
               <Button
                 key={stage}
@@ -371,7 +372,7 @@ export default function StudentDashboard() {
         </motion.div>
 
         {/* Top Stats */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
           {[
             { title: "Team", value: teamName, icon: Users, subtitle: domainName },
             { title: "Current Slot", value: activeSlot?.name || nextSlot?.name || "—", icon: Clock, subtitle: activeSlot ? "Live / Active Now" : nextSlot ? "Next Up" : "Schedule complete" },
@@ -484,6 +485,9 @@ export default function StudentDashboard() {
             )}
           </CardContent>
         </Card>
+
+        {/* Food Pass QR (shown when enabled by admin) */}
+        <StudentFoodPassCard hackathonId={activeHackathonId} />
 
         {/* BEFORE STAGE: Registration & Team Creation */}
         {(!myTeam && !teamLoading) || currentStage === "before" ? (

@@ -10,7 +10,7 @@ import { motion } from "framer-motion";
 import { useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
-import { usePhases, useCreatePhase, useUpdatePhase, useDeletePhase, useHackathons } from "@/hooks/useData";
+import { usePhases, useCreatePhase, useUpdatePhase, useDeletePhase, useHackathons, useApprovedJuryUsers } from "@/hooks/useData";
 import { fetchApi } from "@/integrations/api";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -118,6 +118,7 @@ export default function AdminPhases() {
   const scheduleFileRef = useRef<HTMLInputElement>(null);
   const { data: hackathons } = useHackathons();
   const { data: phases, isLoading } = usePhases();
+  const { data: juryUsers } = useApprovedJuryUsers();
   const createPhase = useCreatePhase();
   const updatePhase = useUpdatePhase();
   const deletePhase = useDeletePhase();
@@ -139,6 +140,8 @@ export default function AdminPhases() {
   const [editStartDate, setEditStartDate] = useState("");
   const [editEndDate, setEditEndDate] = useState("");
   const [editTimerEnabled, setEditTimerEnabled] = useState(true);
+  const [editCriteriaIndices, setEditCriteriaIndices] = useState<number[]>([]);
+  const [editAssignedJuryIds, setEditAssignedJuryIds] = useState<string[]>([]);
 
   const handleCreate = async () => {
     if (!name.trim() || !hackathonId) return toast.error("Name and hackathon are required");
@@ -168,6 +171,30 @@ export default function AdminPhases() {
     setEditStartDate(formatForDateTimeInput(phase.start_date));
     setEditEndDate(formatForDateTimeInput(phase.end_date));
     setEditTimerEnabled(phase.timer_enabled === 1 || phase.timer_enabled === true);
+    try {
+      const parsedCrit = phase.criteria_indices ? JSON.parse(phase.criteria_indices) : [];
+      setEditCriteriaIndices(Array.isArray(parsedCrit) ? parsedCrit.map(Number) : []);
+    } catch {
+      setEditCriteriaIndices([]);
+    }
+    try {
+      const parsedJury = phase.assigned_jury_ids ? JSON.parse(phase.assigned_jury_ids) : [];
+      setEditAssignedJuryIds(Array.isArray(parsedJury) ? parsedJury.map(String) : []);
+    } catch {
+      setEditAssignedJuryIds([]);
+    }
+  };
+
+  const toggleEditCriteria = (idx: number) => {
+    setEditCriteriaIndices((prev) =>
+      prev.includes(idx) ? prev.filter((i) => i !== idx) : [...prev, idx].sort((a, b) => a - b)
+    );
+  };
+
+  const toggleEditJury = (uid: string) => {
+    setEditAssignedJuryIds((prev) =>
+      prev.includes(uid) ? prev.filter((id) => id !== uid) : [...prev, uid]
+    );
   };
 
   const handleSaveEdit = async () => {
@@ -180,7 +207,10 @@ export default function AdminPhases() {
         start_date: editStartDate || null,
         end_date: editEndDate || null,
         timer_enabled: editTimerEnabled ? 1 : 0,
+        criteria_indices: editCriteriaIndices.length > 0 ? JSON.stringify(editCriteriaIndices) : null,
+        assigned_jury_ids: editAssignedJuryIds.length > 0 ? JSON.stringify(editAssignedJuryIds) : null,
       });
+      qc.invalidateQueries({ queryKey: ["my-assigned-teams"] });
       toast.success("Phase updated successfully!");
       setEditPhaseItem(null);
     } catch (err: any) {
@@ -360,7 +390,7 @@ export default function AdminPhases() {
               .map((phase: any, i: number) => (
               <motion.div key={phase.id} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.05 }}>
                 <Card className="glass-card-hover">
-                  <CardContent className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 sm:p-6">
+                  <CardContent className="flex items-center justify-between flex-wrap gap-3 p-6">
                     <div className="flex items-center gap-4">
                       <Timer className="h-5 w-5 text-primary" />
                       <div>
@@ -376,6 +406,32 @@ export default function AdminPhases() {
                               {SLOT_TYPE_OPTIONS.find((o) => o.value === phase.slot_type)?.label || phase.slot_type}
                             </Badge>
                           )}
+                          {(() => {
+                            try {
+                              const cArr = phase.criteria_indices ? JSON.parse(phase.criteria_indices) : [];
+                              if (Array.isArray(cArr) && cArr.length > 0) {
+                                return (
+                                  <Badge variant="outline" className="text-[10px] border-cyan-500/40 text-cyan-400 bg-cyan-500/10">
+                                    Criteria: {cArr.map((idx: number) => idx + 1).join(", ")}
+                                  </Badge>
+                                );
+                              }
+                            } catch { /* ignore */ }
+                            return null;
+                          })()}
+                          {(() => {
+                            try {
+                              const jArr = phase.assigned_jury_ids ? JSON.parse(phase.assigned_jury_ids) : [];
+                              if (Array.isArray(jArr) && jArr.length > 0) {
+                                return (
+                                  <Badge variant="outline" className="text-[10px] border-amber-500/40 text-amber-400 bg-amber-500/10">
+                                    {jArr.length} Jury Assigned
+                                  </Badge>
+                                );
+                              }
+                            } catch { /* ignore */ }
+                            return null;
+                          })()}
                         </div>
                         <p className="text-sm text-muted-foreground">
                           Max: {phase.max_marks} marks
@@ -384,7 +440,7 @@ export default function AdminPhases() {
                         </p>
                       </div>
                     </div>
-                    <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+                    <div className="flex items-center gap-3">
                       <Button
                         size="sm"
                         variant="outline"
@@ -438,7 +494,7 @@ export default function AdminPhases() {
 
       {/* Edit Phase Dialog */}
       <Dialog open={!!editPhaseItem} onOpenChange={(v) => !v && setEditPhaseItem(null)}>
-        <DialogContent className="glass-card">
+        <DialogContent className="glass-card sm:max-w-lg max-h-[85vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Edit Phase — {editPhaseItem?.name}</DialogTitle>
           </DialogHeader>
@@ -451,7 +507,7 @@ export default function AdminPhases() {
               <Label>Max Marks</Label>
               <Input type="number" value={editMaxMarks} onChange={(e) => setEditMaxMarks(Number(e.target.value))} className="bg-background/50 border-border/50 w-24" />
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label>Start Date & Time</Label>
                 <Input type="datetime-local" value={editStartDate} onChange={(e) => setEditStartDate(e.target.value)} className="bg-background/50 border-border/50" />
@@ -465,6 +521,70 @@ export default function AdminPhases() {
               <Label>Enable Timer</Label>
               <Switch checked={editTimerEnabled} onCheckedChange={setEditTimerEnabled} />
             </div>
+
+            <div className="space-y-2 pt-2 border-t border-border/30">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <Label className="text-xs font-semibold">Rubric Criteria Evaluated in This Phase</Label>
+                <div className="flex gap-1.5">
+                  <Button type="button" size="sm" variant="outline" className="h-6 px-2 text-[10px]" onClick={() => setEditCriteriaIndices([0, 1])}>
+                    1 & 2 (20m)
+                  </Button>
+                  <Button type="button" size="sm" variant="outline" className="h-6 px-2 text-[10px]" onClick={() => setEditCriteriaIndices([2, 3, 4])}>
+                    3, 4 & 5 (30m)
+                  </Button>
+                  <Button type="button" size="sm" variant="ghost" className="h-6 px-2 text-[10px]" onClick={() => setEditCriteriaIndices([])}>
+                    All
+                  </Button>
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {[0, 1, 2, 3, 4].map((idx) => {
+                  const checked = editCriteriaIndices.includes(idx);
+                  return (
+                    <label
+                      key={idx}
+                      className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs cursor-pointer ${
+                        checked ? "bg-primary/15 border-primary/40 text-primary" : "bg-background/40 border-border/40"
+                      }`}
+                    >
+                      <Checkbox checked={checked} onCheckedChange={() => toggleEditCriteria(idx)} />
+                      <span>Criterion {idx + 1}</span>
+                    </label>
+                  );
+                })}
+              </div>
+              <p className="text-[11px] text-muted-foreground">
+                Leave unchecked to allow all domain rubric criteria.
+              </p>
+            </div>
+
+            <div className="space-y-2 pt-2 border-t border-border/30">
+              <div className="flex items-center justify-between">
+                <Label className="text-xs font-semibold">Restrict to Specific Jury Panel (Optional)</Label>
+                {editAssignedJuryIds.length > 0 && (
+                  <Button type="button" size="sm" variant="ghost" className="h-6 px-2 text-[10px]" onClick={() => setEditAssignedJuryIds([])}>
+                    Clear (Allow All Assigned Jury)
+                  </Button>
+                )}
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-36 overflow-y-auto">
+                {(juryUsers || []).map((j: any) => {
+                  const checked = editAssignedJuryIds.includes(j.user_id);
+                  return (
+                    <label
+                      key={j.user_id}
+                      className={`flex items-center gap-2 p-2 rounded-lg border text-xs cursor-pointer ${
+                        checked ? "bg-primary/15 border-primary/40" : "bg-background/40 border-border/40"
+                      }`}
+                    >
+                      <Checkbox checked={checked} onCheckedChange={() => toggleEditJury(j.user_id)} />
+                      <span className="truncate">{j.full_name || j.email}{j.jury_code ? ` (${j.jury_code})` : ""}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+
             <Button onClick={handleSaveEdit} disabled={updatePhase.isPending} className="w-full bg-gradient-to-r from-primary to-neon-blue text-primary-foreground">
               Save Phase Schedule
             </Button>

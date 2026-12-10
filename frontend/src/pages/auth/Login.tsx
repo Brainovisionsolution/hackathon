@@ -54,15 +54,15 @@ export default function Login() {
           <div className="text-center mb-6">
             <img src={logo} alt={PUBLIC_BRAND_NAME} className="h-14 w-14 rounded-2xl object-contain mx-auto mb-4" />
             <h1 className="text-2xl font-bold gradient-text">{PUBLIC_BRAND_NAME}</h1>
-            <p className="text-muted-foreground text-sm mt-1">Sign in to your student or jury account</p>
+            <p className="text-muted-foreground text-sm mt-1">Sign in with your Email, Team ID, or Jury ID</p>
           </div>
 
           <Card className="glass-card">
             <CardContent className="p-6">
               <form onSubmit={handleSubmit} className="space-y-4">
                 <div className="space-y-2">
-                  <Label>Email</Label>
-                  <Input type="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} className="bg-background/50 border-border/50 rounded-xl" />
+                  <Label>Email, Team ID, or Jury ID</Label>
+                  <Input type="text" placeholder="you@example.com, MS26-001, or JURY001" value={email} onChange={(e) => setEmail(e.target.value)} className="bg-background/50 border-border/50 rounded-xl" />
                 </div>
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
@@ -83,11 +83,19 @@ export default function Login() {
                     <Link to="/signup" className="text-primary hover:underline">Sign up</Link>
                   </span>
                 </div>
-                <div className="pt-2 border-t border-border/40 text-center text-xs text-muted-foreground">
-                  Event Organizer?{" "}
-                  <Link to="/organizer-login" className="text-primary hover:underline font-medium">
-                    Sign in with Organizer Code
-                  </Link>
+                <div className="pt-2 border-t border-border/40 text-center text-xs text-muted-foreground space-y-1">
+                  <div>
+                    Event Organizer?{" "}
+                    <Link to="/organizer-login" className="text-primary hover:underline font-medium">
+                      Sign in with Organizer Code
+                    </Link>
+                  </div>
+                  <div>
+                    Food Counter Staff?{" "}
+                    <Link to="/food-distributor-login" className="text-emerald-400 hover:underline font-medium">
+                      Food Distributor Login
+                    </Link>
+                  </div>
                 </div>
               </form>
             </CardContent>

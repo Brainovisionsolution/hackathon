@@ -17,6 +17,7 @@ app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 const authRoutes = require('./routes/auth.js');
 const apiRoutes = require('./routes/api.js');
 const storageRoutes = require('./routes/storage.js');
+const foodRoutes = require('./routes/food.js');
 
 // Basic health check and db verification
 app.get('/api/health', async (req, res) => {
@@ -30,6 +31,7 @@ app.get('/api/health', async (req, res) => {
 
 app.use('/api/auth', authRoutes);
 app.use('/api/storage', storageRoutes);
+app.use('/api', foodRoutes);
 app.use('/api', apiRoutes);
 
 // Optionally serve built frontend when present

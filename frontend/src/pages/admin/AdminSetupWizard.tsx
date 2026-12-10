@@ -18,7 +18,7 @@ import { useSearchParams, useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   useHackathons, useDomains, usePhases, useTeams,
-  useApprovedJuryUsers, useTeamJuryAssignments,
+  useApprovedJuryUsers, useTeamJuryAssignments, useAdminFoodSummary,
 } from "@/hooks/useData";
 import { fetchApi } from "@/integrations/api";
 import { toast } from "sonner";
@@ -27,6 +27,12 @@ import {
   buildSampleScheduleSlots, downloadSampleScheduleXlsx,
   parseScheduleFile, normalizeDbPhaseToSlot, formatForDateTimeInput, isEvaluableSlot,
 } from "@/lib/scheduleUtils";
+import {
+  FoodSlotSetupDraft,
+  HackathonSetupCsvData,
+  downloadHackathonSetupCsv,
+  parseHackathonSetupCsv,
+} from "@/lib/hackathonSetupCsv";
 import { HackathonScheduleTimeline } from "@/components/HackathonScheduleTimeline";
 
 interface DomainDraft {
@@ -50,6 +56,7 @@ export default function AdminSetupWizard() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const scheduleFileRef = useRef<HTMLInputElement>(null);
+  const setupCsvRef = useRef<HTMLInputElement>(null);
 
   const { data: hackathons } = useHackathons();
   const { data: juryUsers } = useApprovedJuryUsers();
@@ -86,8 +93,10 @@ export default function AdminSetupWizard() {
   const [syncHackathonDates, setSyncHackathonDates] = useState(true);
   const [parseErrors, setParseErrors] = useState<string[]>([]);
 
-  // Step 5: Team-to-Jury Assignments
-  const [assignments, setAssignments] = useState<{ jury_user_id: string; team_id: string }[]>([]);
+  // Step 5: Team-to-Jury Assignments (preserving phase_ids & criteria_indices)
+  const [assignments, setAssignments] = useState<
+    { jury_user_id: string; team_id: string; phase_ids?: string[] | null; criteria_indices?: number[] | null }[]
+  >([]);
   const [replaceAssignments, setReplaceAssignments] = useState(false);
 
   // Step 6: Visibility Settings & Communication
@@ -96,6 +105,12 @@ export default function AdminSetupWizard() {
   const [feedbackVisible, setFeedbackVisible] = useState(true);
   const [phaseScoresVisible, setPhaseScoresVisible] = useState(false);
   const [resultsLocked, setResultsLocked] = useState(false);
+  const [foodTokensEnabled, setFoodTokensEnabled] = useState(false);
+  const [foodSlots, setFoodSlots] = useState<FoodSlotSetupDraft[]>([]);
+  const [foodSlotsLoaded, setFoodSlotsLoaded] = useState(false);
+  const [resources, setResources] = useState<{ title: string; url: string; description?: string }[]>([]);
+  const [csvLoadedName, setCsvLoadedName] = useState<string | null>(null);
+  const [csvErrors, setCsvErrors] = useState<string[]>([]);
   const [communicationLabel, setCommunicationLabel] = useState("Join Hackathon Discord");
   const [communicationUrl, setCommunicationUrl] = useState("");
   const [saving, setSaving] = useState(false);
@@ -106,6 +121,7 @@ export default function AdminSetupWizard() {
   const { data: existingPhases } = usePhases(activeId);
   const { data: existingTeams } = useTeams(activeId);
   const { data: existingAssignments } = useTeamJuryAssignments(activeId);
+  const { data: existingFoodSummary } = useAdminFoodSummary(activeId);
 
   useEffect(() => {
     if (mode === "existing" && !selectedHackathonId && hackathons && hackathons.length > 0) {
@@ -133,8 +149,15 @@ export default function AdminSetupWizard() {
     setFeedbackVisible(h.feedback_visible !== undefined ? Boolean(h.feedback_visible) : true);
     setPhaseScoresVisible(Boolean(h.phase_scores_visible));
     setResultsLocked(Boolean(h.results_locked));
+    setFoodTokensEnabled(Boolean(h.food_tokens_enabled));
     setCommunicationLabel((h as any).communication_label || "Join Hackathon Discord");
     setCommunicationUrl((h as any).communication_url || "");
+    try {
+      const parsedRes = (h as any).resources_json ? JSON.parse((h as any).resources_json) : [];
+      setResources(Array.isArray(parsedRes) ? parsedRes : []);
+    } catch {
+      setResources([]);
+    }
   }, [mode, selectedHackathonId, hackathons]);
 
   useEffect(() => {
@@ -161,14 +184,42 @@ export default function AdminSetupWizard() {
   useEffect(() => {
     if (mode !== "existing" || !selectedHackathonId) return;
     if (existingAssignments) {
-      setAssignments(existingAssignments.map((a: any) => ({ jury_user_id: a.jury_user_id, team_id: a.team_id })));
+      setAssignments(
+        existingAssignments.map((a: any) => ({
+          jury_user_id: a.jury_user_id,
+          team_id: a.team_id,
+          phase_ids: a.phase_ids || null,
+          criteria_indices: a.criteria_indices || null,
+        }))
+      );
       setReplaceAssignments(true);
     }
   }, [mode, selectedHackathonId, existingAssignments]);
 
+  useEffect(() => {
+    if (mode !== "existing" || !selectedHackathonId) return;
+    if (existingFoodSummary?.slots) {
+      setFoodSlotsLoaded(true);
+      setFoodSlots(
+        existingFoodSummary.slots.map((s: any, idx: number) => ({
+          id: s.id,
+          sort_order: s.sort_order ?? idx + 1,
+          name: s.name || "",
+          meal_type: s.meal_type || "meal",
+          start_time: formatForDateTimeInput(s.start_time),
+          end_time: formatForDateTimeInput(s.end_time),
+          allocated_count:
+            s.allocated_count !== null && s.allocated_count !== undefined ? String(s.allocated_count) : "",
+          is_active: s.is_active !== false && s.is_active !== 0,
+        }))
+      );
+    }
+  }, [mode, selectedHackathonId, existingFoodSummary]);
+
   // Switch to fresh defaults when choosing "Create New"
   const switchToNewMode = () => {
     setMode("new");
+    setFoodSlotsLoaded(false);
     setSelectedHackathonId("");
     setHackName("");
     setDescription("");
@@ -190,6 +241,87 @@ export default function AdminSetupWizard() {
     setFeedbackVisible(true);
     setPhaseScoresVisible(false);
     setResultsLocked(false);
+    setFoodTokensEnabled(false);
+    setFoodSlots([]);
+    setResources([]);
+    setCsvLoadedName(null);
+    setCsvErrors([]);
+  };
+
+  const buildCurrentCsvData = (): HackathonSetupCsvData => ({
+    hackathon: {
+      name: hackName.trim(),
+      description,
+      instructions,
+      start_date: startDate,
+      end_date: endDate,
+      registration_deadline: registrationDeadline,
+      winner_count: winnerCount,
+      max_team_size: maxTeamSize,
+      is_active: isActive,
+      timer_enabled: timerEnabled,
+      food_tokens_enabled: foodTokensEnabled,
+      leaderboard_published: leaderboardPublished,
+      marks_visible: marksVisible,
+      feedback_visible: feedbackVisible,
+      phase_scores_visible: phaseScoresVisible,
+      results_locked: resultsLocked,
+      communication_label: communicationLabel,
+      communication_url: communicationUrl,
+      resources,
+    },
+    domains,
+    slots,
+    food_slots: foodSlots,
+  });
+
+  const handleFullSetupCsvUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const { data: parsed, errors } = await parseHackathonSetupCsv(file);
+      setCsvErrors(errors);
+      if (!parsed.hackathon.name) {
+        toast.error(errors[0] || "Could not find Hackathon Name in the uploaded CSV.");
+        return;
+      }
+
+      setHackName(parsed.hackathon.name);
+      setDescription(parsed.hackathon.description);
+      setInstructions(parsed.hackathon.instructions);
+      setStartDate(parsed.hackathon.start_date);
+      setEndDate(parsed.hackathon.end_date);
+      setRegistrationDeadline(parsed.hackathon.registration_deadline);
+      setWinnerCount(parsed.hackathon.winner_count);
+      setMaxTeamSize(parsed.hackathon.max_team_size);
+      setIsActive(parsed.hackathon.is_active);
+      setTimerEnabled(parsed.hackathon.timer_enabled);
+      setFoodTokensEnabled(parsed.hackathon.food_tokens_enabled);
+      setLeaderboardPublished(parsed.hackathon.leaderboard_published);
+      setMarksVisible(parsed.hackathon.marks_visible);
+      setFeedbackVisible(parsed.hackathon.feedback_visible);
+      setPhaseScoresVisible(parsed.hackathon.phase_scores_visible);
+      setResultsLocked(parsed.hackathon.results_locked);
+      setCommunicationLabel(parsed.hackathon.communication_label || "Join Hackathon Discord");
+      setCommunicationUrl(parsed.hackathon.communication_url || "");
+      setResources(parsed.hackathon.resources || []);
+      setDomains(parsed.domains);
+      setReplaceDomains(true);
+      if (parsed.slots.length > 0) {
+        setSlots(parsed.slots);
+        setReplaceSlots(true);
+      }
+      setFoodSlots(parsed.food_slots);
+      setCsvLoadedName(file.name);
+
+      toast.success(
+        `Loaded "${parsed.hackathon.name}" from CSV (${parsed.domains.length} domains, ${parsed.slots.length} slots, ${parsed.food_slots.length} food slots)!`
+      );
+    } catch (err: any) {
+      toast.error(err.message || "Failed to parse setup CSV");
+    } finally {
+      if (setupCsvRef.current) setupCsvRef.current.value = "";
+    }
   };
 
   // Auto-sync hackathon dates from slots when enabled
@@ -329,8 +461,10 @@ export default function AdminSetupWizard() {
           feedback_visible: feedbackVisible,
           phase_scores_visible: phaseScoresVisible,
           results_locked: resultsLocked,
+          food_tokens_enabled: foodTokensEnabled,
           communication_label: communicationLabel.trim() || "Join Hackathon Discord",
           communication_url: communicationUrl.trim() || null,
+          resources_json: resources.length > 0 ? JSON.stringify(resources) : null,
         },
         domains: domains.filter((d) => d.name.trim()),
         replace_domains: replaceDomains,
@@ -339,6 +473,22 @@ export default function AdminSetupWizard() {
         sync_hackathon_dates: syncHackathonDates,
         team_jury_assignments: assignments,
         replace_assignments: replaceAssignments,
+        ...(mode === "new" || foodSlotsLoaded || csvLoadedName || foodSlots.length > 0
+          ? {
+              food_slots: foodSlots
+                .filter((fs) => fs.name.trim())
+                .map((fs, idx) => ({
+                  id: fs.id,
+                  sort_order: Number(fs.sort_order) || idx + 1,
+                  name: fs.name.trim(),
+                  meal_type: fs.meal_type || "meal",
+                  start_time: fs.start_time || null,
+                  end_time: fs.end_time || null,
+                  allocated_count: fs.allocated_count.trim() === "" ? null : Number(fs.allocated_count),
+                  is_active: fs.is_active,
+                })),
+            }
+          : {}),
       };
 
       const res = await fetchApi("/admin/hackathon-setup", {
@@ -351,13 +501,14 @@ export default function AdminSetupWizard() {
       qc.invalidateQueries({ queryKey: ["phases"] });
       qc.invalidateQueries({ queryKey: ["team-jury-assignments"] });
       qc.invalidateQueries({ queryKey: ["my-assigned-teams"] });
+      qc.invalidateQueries({ queryKey: ["admin-food-summary"] });
 
-      toast.success("Complete hackathon schedule & configuration applied across all areas! 🎉");
-      if (mode === "new" && res.hackathon_id) {
+      setCsvLoadedName(null);
+      if (res.hackathon_id) {
         setMode("existing");
         setSelectedHackathonId(res.hackathon_id);
       }
-      navigate("/admin/phases");
+      toast.success("Hackathon saved & synced! You can continue re-editing any step right here in the Wizard. 🎉");
     } catch (err: any) {
       toast.error(err.message || "Failed to save hackathon setup");
     } finally {
@@ -378,15 +529,89 @@ export default function AdminSetupWizard() {
               Configure everything step-by-step in one flow—or download, edit, and re-upload your schedule document to sync all areas.
             </p>
           </div>
-          <Button
-            variant="outline"
-            onClick={() => downloadSampleScheduleXlsx(hackName || undefined, slots)}
-            className="gap-2 rounded-xl shrink-0"
-          >
-            <Download className="h-4 w-4" />
-            {slots.length > 0 ? "Download Schedule (.xlsx)" : "Sample Schedule (.xlsx)"}
-          </Button>
+          <div className="flex flex-wrap gap-2 shrink-0">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                downloadHackathonSetupCsv();
+                toast.success("Downloaded Sample Hackathon Setup CSV!");
+              }}
+              className="gap-1.5 rounded-xl text-xs"
+            >
+              <FileSpreadsheet className="h-4 w-4 text-primary" />
+              Sample Setup CSV
+            </Button>
+            {mode === "existing" && hackName.trim() && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  downloadHackathonSetupCsv(buildCurrentCsvData());
+                  toast.success(`Exported "${hackName.trim()}" Setup CSV!`);
+                }}
+                className="gap-1.5 rounded-xl text-xs"
+              >
+                <Download className="h-4 w-4" />
+                Export Current CSV
+              </Button>
+            )}
+            <Button
+              type="button"
+              onClick={() => setupCsvRef.current?.click()}
+              className="gap-1.5 rounded-xl text-xs bg-gradient-to-r from-primary to-neon-blue text-primary-foreground"
+            >
+              <Upload className="h-4 w-4" />
+              Upload Setup CSV
+            </Button>
+            <input
+              ref={setupCsvRef}
+              type="file"
+              accept=".csv,.xlsx,.xls"
+              onChange={handleFullSetupCsvUpload}
+              className="hidden"
+            />
+          </div>
         </motion.div>
+
+        {csvLoadedName && (
+          <Card className="glass-card border-emerald-500/35 bg-emerald-500/5">
+            <CardContent className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="space-y-1">
+                <p className="text-sm font-semibold text-emerald-400">
+                  CSV Loaded: "{hackName}" ({domains.length} domains, {slots.length} schedule slots, {foodSlots.length} food slots)
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  Create the hackathon immediately from this CSV, or step through 1–6 to review and edit details first. You can re-edit anytime in this wizard after creation.
+                </p>
+                {csvErrors.length > 0 && (
+                  <p className="text-xs text-amber-400">Notes: {csvErrors.join(" • ")}</p>
+                )}
+              </div>
+              <div className="flex flex-wrap gap-2 shrink-0">
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={saving}
+                  onClick={handleSaveAll}
+                  className="bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl gap-1.5"
+                >
+                  <Check className="h-4 w-4" />
+                  {saving ? "Creating..." : mode === "existing" ? "Update Hackathon Now" : "Create Hackathon Now"}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setCsvLoadedName(null)}
+                  className="rounded-xl"
+                >
+                  Edit in Wizard
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        )}
 
         {/* Stepper Bar */}
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2">
@@ -986,6 +1211,7 @@ export default function AdminSetupWizard() {
                     { label: "Show Jury Feedback", val: feedbackVisible, set: setFeedbackVisible },
                     { label: "Show Phase-Wise Scores", val: phaseScoresVisible, set: setPhaseScoresVisible },
                     { label: "Lock Evaluation Results", val: resultsLocked, set: setResultsLocked },
+                    { label: "Enable Food Token & QR System", val: foodTokensEnabled, set: setFoodTokensEnabled },
                   ].map((item) => (
                     <div key={item.label} className="flex items-center justify-between p-3 rounded-xl bg-background/40 border border-border/40">
                       <span className="text-xs font-medium">{item.label}</span>
@@ -993,6 +1219,90 @@ export default function AdminSetupWizard() {
                     </div>
                   ))}
                 </div>
+
+                {foodTokensEnabled && (
+                  <div className="p-4 rounded-xl bg-background/40 border border-emerald-500/25 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <p className="text-sm font-semibold text-emerald-400">Food Meal Slots ({foodSlots.length})</p>
+                        <p className="text-xs text-muted-foreground">Auto-synced from checked-in count (leave Count blank for auto).</p>
+                      </div>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="h-8 text-xs rounded-xl gap-1"
+                        onClick={() =>
+                          setFoodSlots((prev) => [
+                            ...prev,
+                            {
+                              sort_order: prev.length + 1,
+                              name: `Meal Slot ${prev.length + 1}`,
+                              meal_type: "meal",
+                              start_time: startDate || "",
+                              end_time: endDate || "",
+                              allocated_count: "",
+                              is_active: true,
+                            },
+                          ])
+                        }
+                      >
+                        <Plus className="h-3.5 w-3.5" /> Add Meal Slot
+                      </Button>
+                    </div>
+                    {foodSlots.map((fs, fIdx) => (
+                      <div key={fs.id || fIdx} className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center p-2.5 rounded-lg bg-background/60 border border-border/40">
+                        <Input
+                          value={fs.name}
+                          onChange={(e) =>
+                            setFoodSlots((prev) => prev.map((x, i) => (i === fIdx ? { ...x, name: e.target.value } : x)))
+                          }
+                          placeholder="Meal Name"
+                          className="sm:col-span-4 h-8 text-xs"
+                        />
+                        <Input
+                          type="datetime-local"
+                          value={fs.start_time}
+                          onChange={(e) =>
+                            setFoodSlots((prev) => prev.map((x, i) => (i === fIdx ? { ...x, start_time: e.target.value } : x)))
+                          }
+                          className="sm:col-span-3 h-8 text-xs"
+                        />
+                        <Input
+                          type="datetime-local"
+                          value={fs.end_time}
+                          onChange={(e) =>
+                            setFoodSlots((prev) => prev.map((x, i) => (i === fIdx ? { ...x, end_time: e.target.value } : x)))
+                          }
+                          className="sm:col-span-3 h-8 text-xs"
+                        />
+                        <div className="sm:col-span-2 flex items-center gap-1">
+                          <Input
+                            type="number"
+                            min={0}
+                            placeholder="Auto"
+                            value={fs.allocated_count}
+                            onChange={(e) =>
+                              setFoodSlots((prev) =>
+                                prev.map((x, i) => (i === fIdx ? { ...x, allocated_count: e.target.value } : x))
+                              )
+                            }
+                            className="h-8 text-xs"
+                          />
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8 text-destructive shrink-0"
+                            onClick={() => setFoodSlots((prev) => prev.filter((_, i) => i !== fIdx))}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   <div className="p-3 rounded-xl bg-background/30 border border-border/40">

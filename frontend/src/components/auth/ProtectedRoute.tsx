@@ -3,7 +3,7 @@ import { useAuth } from "@/contexts/AuthContext";
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
-  allowedRoles?: ("admin" | "jury" | "student" | "organizer")[];
+  allowedRoles?: ("admin" | "jury" | "student" | "organizer" | "food_distributor")[];
 }
 
 export function ProtectedRoute({ children, allowedRoles }: ProtectedRouteProps) {
@@ -20,7 +20,21 @@ export function ProtectedRoute({ children, allowedRoles }: ProtectedRouteProps) 
   if (!user) {
     const isAdminOnly = allowedRoles?.length === 1 && allowedRoles[0] === "admin";
     const isOrganizerOnly = allowedRoles?.length === 1 && allowedRoles[0] === "organizer";
-    return <Navigate to={isAdminOnly ? "/admin-login" : isOrganizerOnly ? "/organizer-login" : "/login"} replace />;
+    const isFoodDistributorOnly = allowedRoles?.length === 1 && allowedRoles[0] === "food_distributor";
+    return (
+      <Navigate
+        to={
+          isAdminOnly
+            ? "/admin-login"
+            : isOrganizerOnly
+            ? "/organizer-login"
+            : isFoodDistributorOnly
+            ? "/food-distributor-login"
+            : "/login"
+        }
+        replace
+      />
+    );
   }
 
   if (!role) {
@@ -51,6 +65,8 @@ export function ProtectedRoute({ children, allowedRoles }: ProtectedRouteProps) 
         ? "/admin"
         : role === "organizer"
         ? "/organizer"
+        : role === "food_distributor"
+        ? "/food-distributor"
         : role === "jury"
         ? "/jury"
         : "/student";

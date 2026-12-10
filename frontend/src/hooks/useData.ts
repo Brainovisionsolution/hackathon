@@ -467,9 +467,18 @@ export function useTeamJuryAssignments(hackathonId?: string) {
 export function useCreateTeamJuryAssignment() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (values: { hackathon_id: string; jury_user_id: string; team_id: string }) =>
+    mutationFn: (values: {
+      hackathon_id: string;
+      jury_user_id: string;
+      team_id: string;
+      phase_ids?: string[] | null;
+      criteria_indices?: number[] | null;
+    }) =>
       fetchApi('/team-jury-assignments', { method: 'POST', body: JSON.stringify(values) }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['team-jury-assignments'] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['team-jury-assignments'] });
+      qc.invalidateQueries({ queryKey: ['my-assigned-teams'] });
+    },
   });
 }
 export function useDeleteTeamJuryAssignment() {
@@ -539,14 +548,128 @@ export function useOrganizerTeams(hackathonId?: string) {
 export function useUpdateTeamCheckin() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, checkin_status, checkin_notes }: { id: string; checkin_status: string; checkin_notes?: string }) =>
+    mutationFn: ({
+      id,
+      checkin_status,
+      checkin_notes,
+      checked_in_count,
+      registered_count,
+      checked_in_member_ids,
+    }: {
+      id: string;
+      checkin_status?: string;
+      checkin_notes?: string;
+      checked_in_count?: number;
+      registered_count?: number;
+      checked_in_member_ids?: string[];
+    }) =>
       fetchApi(`/organizer/teams/${id}/checkin`, {
         method: 'PUT',
-        body: JSON.stringify({ checkin_status, checkin_notes }),
+        body: JSON.stringify({
+          checkin_status,
+          checkin_notes,
+          checked_in_count,
+          registered_count,
+          checked_in_member_ids,
+        }),
       }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['organizer-teams'] });
       qc.invalidateQueries({ queryKey: ['admin-teams'] });
+      qc.invalidateQueries({ queryKey: ['admin-food-summary'] });
+      qc.invalidateQueries({ queryKey: ['food-distributor-overview'] });
+      qc.invalidateQueries({ queryKey: ['student-food-pass'] });
+    },
+  });
+}
+
+// ============ FOOD TOKENS & DISTRIBUTORS ============
+export function useAdminFoodDistributors() {
+  return useQuery({
+    queryKey: ['admin-food-distributors'],
+    queryFn: () => fetchApi('/admin/food-distributors'),
+  });
+}
+
+export function useCreateFoodDistributor() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (values: { name: string; email: string; phone: string }) =>
+      fetchApi('/admin/food-distributors', { method: 'POST', body: JSON.stringify(values) }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin-food-distributors'] }),
+  });
+}
+
+export function useDeleteFoodDistributor() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => fetchApi(`/admin/food-distributors/${id}`, { method: 'DELETE' }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin-food-distributors'] }),
+  });
+}
+
+export function useAdminFoodSummary(hackathonId?: string) {
+  return useQuery({
+    queryKey: ['admin-food-summary', hackathonId],
+    queryFn: () => fetchApi(`/admin/food-summary${hackathonId ? `?hackathon_id=${hackathonId}` : ''}`),
+  });
+}
+
+export function useSyncHackathonFoodSlots() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      hackathonId,
+      food_tokens_enabled,
+      slots,
+    }: {
+      hackathonId: string;
+      food_tokens_enabled?: boolean;
+      slots?: any[];
+    }) =>
+      fetchApi(`/admin/hackathons/${hackathonId}/food-slots/sync`, {
+        method: 'POST',
+        body: JSON.stringify({ food_tokens_enabled, slots }),
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['admin-food-summary'] });
+      qc.invalidateQueries({ queryKey: ['hackathons'] });
+      qc.invalidateQueries({ queryKey: ['food-distributor-overview'] });
+      qc.invalidateQueries({ queryKey: ['student-food-pass'] });
+    },
+  });
+}
+
+export function useStudentFoodPass(hackathonId?: string) {
+  const { user } = useAuth();
+  return useQuery({
+    queryKey: ['student-food-pass', user?.id, hackathonId],
+    enabled: !!user,
+    refetchInterval: 20000,
+    queryFn: () => fetchApi(`/student/food-pass${hackathonId ? `?hackathon_id=${hackathonId}` : ''}`),
+  });
+}
+
+export function useFoodDistributorOverview(hackathonId?: string) {
+  return useQuery({
+    queryKey: ['food-distributor-overview', hackathonId],
+    refetchInterval: 15000,
+    queryFn: () => fetchApi(`/food-distributor/overview${hackathonId ? `?hackathon_id=${hackathonId}` : ''}`),
+  });
+}
+
+export function useRedeemFoodToken() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: { qr_token?: string; token_id?: string; expected_slot_id?: string }) =>
+      fetchApi('/food-distributor/redeem', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['food-distributor-overview'] });
+      qc.invalidateQueries({ queryKey: ['admin-food-summary'] });
+      qc.invalidateQueries({ queryKey: ['student-food-pass'] });
     },
   });
 }

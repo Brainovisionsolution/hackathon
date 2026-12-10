@@ -3,7 +3,7 @@ const crypto = require('crypto');
 const db = require('./db');
 
 const ADMIN_EMAIL = 'it@brainovision.in';
-const ADMIN_PASSWORD = 'Brain@0987654';
+const ADMIN_PASSWORD = 'Admin@0987';
 const ADMIN_FULL_NAME = 'Brainovision Admin';
 
 async function seedAdmin() {

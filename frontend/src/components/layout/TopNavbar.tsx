@@ -21,7 +21,15 @@ export function TopNavbar() {
     const currentRole = role;
     await signOut();
     toast.success("Signed out");
-    navigate(currentRole === "admin" ? "/admin-login" : currentRole === "organizer" ? "/organizer-login" : "/login");
+    navigate(
+      currentRole === "admin"
+        ? "/admin-login"
+        : currentRole === "organizer"
+        ? "/organizer-login"
+        : currentRole === "food_distributor"
+        ? "/food-distributor-login"
+        : "/login"
+    );
   };
 
   return (
@@ -29,7 +37,16 @@ export function TopNavbar() {
       <div className="flex items-center gap-3">
         <SidebarTrigger className="text-muted-foreground hover:text-foreground" />
         <h2 className="text-sm font-medium text-muted-foreground hidden sm:block">
-          {role === "admin" ? "Admin" : role === "organizer" ? "Organizer" : role === "jury" ? "Jury" : "Student"} Dashboard
+          {role === "admin"
+            ? "Admin"
+            : role === "organizer"
+            ? "Organizer"
+            : role === "food_distributor"
+            ? "Food Distributor"
+            : role === "jury"
+            ? "Jury"
+            : "Student"}{" "}
+          Dashboard
         </h2>
       </div>
 

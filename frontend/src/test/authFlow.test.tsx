@@ -6,6 +6,7 @@ import RoleRedirect from "@/pages/RoleRedirect";
 import Login from "@/pages/auth/Login";
 import AdminLogin from "@/pages/auth/AdminLogin";
 import OrganizerLogin from "@/pages/auth/OrganizerLogin";
+import FoodDistributorLogin from "@/pages/auth/FoodDistributorLogin";
 import Signup from "@/pages/auth/Signup";
 import * as AuthContext from "@/contexts/AuthContext";
 
@@ -23,6 +24,7 @@ function renderWithAuth(
     signIn: vi.fn(),
     adminSignIn: vi.fn(),
     organizerSignIn: vi.fn(),
+    foodDistributorSignIn: vi.fn(),
     signOut: vi.fn(),
     ...authOverrides,
   });
@@ -34,6 +36,15 @@ function renderWithAuth(
         <Route path="/login" element={<div>Login Page</div>} />
         <Route path="/admin-login" element={<AdminLogin />} />
         <Route path="/organizer-login" element={<OrganizerLogin />} />
+        <Route path="/food-distributor-login" element={<FoodDistributorLogin />} />
+        <Route
+          path="/food-distributor"
+          element={
+            <ProtectedRoute allowedRoles={["food_distributor"]}>
+              <div>Food Distributor Area</div>
+            </ProtectedRoute>
+          }
+        />
         <Route
           path="/organizer"
           element={
@@ -99,6 +110,7 @@ describe("Auth routing and role guards", () => {
       signIn: vi.fn(),
       adminSignIn: vi.fn(),
       organizerSignIn: vi.fn(),
+      foodDistributorSignIn: vi.fn(),
       signOut: vi.fn(),
     });
 
@@ -199,5 +211,22 @@ describe("Auth routing and role guards", () => {
       "/"
     );
     expect(screen.getByText("Organizer Area")).toBeInTheDocument();
+  });
+
+  it("redirects unauthenticated visitors from /food-distributor to /food-distributor-login", () => {
+    renderWithAuth({ user: null, role: null }, "/food-distributor");
+    expect(screen.getByText("Food Distributor Sign In")).toBeInTheDocument();
+  });
+
+  it("redirects food_distributor from / to /food-distributor", () => {
+    renderWithAuth(
+      {
+        user: { id: "5", email: "food@test.com", role: "food_distributor", full_name: "Food Staff", distributor_code: "FD0001" },
+        role: "food_distributor",
+        roleApproved: true,
+      },
+      "/"
+    );
+    expect(screen.getByText("Food Distributor Area")).toBeInTheDocument();
   });
 });

@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
-import { Plus, Pencil, Trash2, Wand2, FileSpreadsheet, Download, Upload } from "lucide-react";
+import { Plus, Pencil, Trash2, Wand2, FileSpreadsheet, Download, Upload, UtensilsCrossed } from "lucide-react";
 import { motion } from "framer-motion";
 import { useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
@@ -14,6 +14,7 @@ import { fetchApi } from "@/integrations/api";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 import { downloadSampleScheduleXlsx, parseScheduleFile, normalizeDbPhaseToSlot, formatForDateTimeInput } from "@/lib/scheduleUtils";
+import { downloadHackathonSetupCsv } from "@/lib/hackathonSetupCsv";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger,
 } from "@/components/ui/dialog";
@@ -54,6 +55,15 @@ export default function AdminHackathons() {
 
   const [defaultPhases, setDefaultPhases] = useState(INITIAL_DEFAULT_PHASES);
   const [autoAllocatePhases, setAutoAllocatePhases] = useState(true);
+
+  const INITIAL_FOOD_SLOTS = [
+    { id: "breakfast", name: "Morning Breakfast", meal_type: "breakfast", offsetMinutes: 0, durationMinutes: 90, allocated_count: "", enabled: true },
+    { id: "lunch", name: "Afternoon Lunch", meal_type: "lunch", offsetMinutes: 240, durationMinutes: 90, allocated_count: "", enabled: true },
+    { id: "snacks", name: "Evening Snacks", meal_type: "snacks", offsetMinutes: 480, durationMinutes: 60, allocated_count: "", enabled: true },
+    { id: "dinner", name: "Dinner", meal_type: "dinner", offsetMinutes: 690, durationMinutes: 90, allocated_count: "", enabled: true },
+  ];
+  const [foodTokensEnabled, setFoodTokensEnabled] = useState(false);
+  const [foodSlots, setFoodSlots] = useState(INITIAL_FOOD_SLOTS);
 
   // Recalculate end date and phase times when start date or durations change
   const calculateTimings = (startStr: string, phasesList: typeof INITIAL_DEFAULT_PHASES) => {
@@ -115,6 +125,21 @@ export default function AdminHackathons() {
     if (!name.trim()) return toast.error("Name is required");
     try {
       const { calculatedPhases } = calculateTimings(startDate, defaultPhases);
+      const baseTime = startDate ? new Date(startDate).getTime() : Date.now();
+      const validBase = isNaN(baseTime) ? Date.now() : baseTime;
+      const preparedFoodSlots = foodTokensEnabled
+        ? foodSlots
+            .filter((fs) => fs.enabled && fs.name.trim())
+            .map((fs, idx) => ({
+              sort_order: idx + 1,
+              name: fs.name.trim(),
+              meal_type: fs.meal_type,
+              start_time: new Date(validBase + fs.offsetMinutes * 60000).toISOString(),
+              end_time: new Date(validBase + (fs.offsetMinutes + fs.durationMinutes) * 60000).toISOString(),
+              allocated_count: fs.allocated_count.trim() === "" ? null : Number(fs.allocated_count),
+              is_active: true,
+            }))
+        : [];
       await createHackathon.mutateAsync({
         name,
         description: description || undefined,
@@ -125,6 +150,8 @@ export default function AdminHackathons() {
         instructions: instructions || undefined,
         registration_deadline: registrationDeadline || undefined,
         phases: autoAllocatePhases ? calculatedPhases : [],
+        food_tokens_enabled: foodTokensEnabled,
+        food_slots: preparedFoodSlots,
       } as any);
       toast.success("Hackathon created with default phases! 🚀");
       setOpen(false);
@@ -144,6 +171,7 @@ export default function AdminHackathons() {
     setRegistrationDeadline(formatForDateTimeInput(hack.registration_deadline));
     setWinnerCount(hack.winner_count);
     setMaxTeamSize(hack.max_team_size ?? 4);
+    setFoodTokensEnabled(Boolean(hack.food_tokens_enabled));
     setEditOpen(true);
   };
 
@@ -160,6 +188,7 @@ export default function AdminHackathons() {
         registration_deadline: registrationDeadline || null,
         winner_count: winnerCount,
         max_team_size: maxTeamSize,
+        food_tokens_enabled: foodTokensEnabled,
       });
       toast.success("Hackathon updated!");
       setEditOpen(false);
@@ -246,6 +275,8 @@ export default function AdminHackathons() {
     setRegistrationDeadline("");
     setEditId("");
     setDefaultPhases(INITIAL_DEFAULT_PHASES);
+    setFoodTokensEnabled(false);
+    setFoodSlots(INITIAL_FOOD_SLOTS);
   };
 
   const renderCreateForm = () => {
@@ -281,7 +312,7 @@ export default function AdminHackathons() {
 
         {/* Default Phases Auto-Allocation Section */}
         <div className="p-4 rounded-xl bg-background/30 border border-primary/20 space-y-3">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div className="flex items-center justify-between">
             <div>
               <h4 className="text-sm font-semibold text-primary">Default Phases & Auto Timing Allocation</h4>
               <p className="text-xs text-muted-foreground">Select default phases to auto-generate and schedule sequentially from Start Time.</p>
@@ -302,7 +333,7 @@ export default function AdminHackathons() {
               {defaultPhases.map((p, idx) => {
                 const calc = calculatedPhases.find((cp) => cp.id === p.id);
                 return (
-                  <div key={p.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 rounded-lg bg-background/50 border border-border/30 text-xs">
+                  <div key={p.id} className="flex items-center justify-between p-2.5 rounded-lg bg-background/50 border border-border/30 text-xs">
                     <div className="flex items-center gap-2 flex-1">
                       <input
                         type="checkbox"
@@ -313,7 +344,7 @@ export default function AdminHackathons() {
                       <span className={`font-medium ${p.enabled ? "" : "line-through text-muted-foreground"}`}>{p.name}</span>
                     </div>
                     {p.enabled && (
-                      <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+                      <div className="flex items-center gap-3">
                         <div className="flex items-center gap-1">
                           <span className="text-muted-foreground">Duration:</span>
                           <Input
@@ -336,6 +367,79 @@ export default function AdminHackathons() {
                   </div>
                 );
               })}
+            </div>
+          )}
+        </div>
+
+        {/* Food Token & Meal Slots Configuration */}
+        <div className="p-4 rounded-xl bg-background/30 border border-primary/20 space-y-3">
+          <div className="flex items-center justify-between">
+            <div>
+              <h4 className="text-sm font-semibold text-primary flex items-center gap-1.5">
+                <UtensilsCrossed className="h-4 w-4" /> Food Token & QR Pass System
+              </h4>
+              <p className="text-xs text-muted-foreground">
+                Optional: Auto-generate slot-wise food QRs based on checked-in participant count.
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-medium">{foodTokensEnabled ? "Enabled" : "Disabled"}</span>
+              <input
+                type="checkbox"
+                checked={foodTokensEnabled}
+                onChange={(e) => setFoodTokensEnabled(e.target.checked)}
+                className="h-4 w-4 rounded accent-primary cursor-pointer"
+              />
+            </div>
+          </div>
+
+          {foodTokensEnabled && (
+            <div className="space-y-2 pt-2 border-t border-border/20">
+              {foodSlots.map((fs, idx) => (
+                <div key={fs.id} className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg bg-background/50 border border-border/30 text-xs">
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={fs.enabled}
+                      onChange={() =>
+                        setFoodSlots((prev) =>
+                          prev.map((item, i) => (i === idx ? { ...item, enabled: !item.enabled } : item))
+                        )
+                      }
+                      className="h-3.5 w-3.5 accent-primary cursor-pointer"
+                    />
+                    <Input
+                      value={fs.name}
+                      onChange={(e) =>
+                        setFoodSlots((prev) =>
+                          prev.map((item, i) => (i === idx ? { ...item, name: e.target.value } : item))
+                        )
+                      }
+                      className="h-7 w-40 text-xs bg-background/80"
+                    />
+                  </div>
+                  {fs.enabled && (
+                    <div className="flex items-center gap-2">
+                      <span className="text-muted-foreground">Count:</span>
+                      <Input
+                        type="number"
+                        min={0}
+                        placeholder="Auto (Check-in)"
+                        value={fs.allocated_count}
+                        onChange={(e) =>
+                          setFoodSlots((prev) =>
+                            prev.map((item, i) => (i === idx ? { ...item, allocated_count: e.target.value } : item))
+                          )
+                        }
+                        className="w-28 h-7 text-xs bg-background/80"
+                      />
+                    </div>
+                  )}
+                </div>
+              ))}
+              <p className="text-[11px] text-muted-foreground">
+                More meal slots & exact times can also be edited anytime under Food Tokens & QR.
+              </p>
             </div>
           )}
         </div>
@@ -371,7 +475,7 @@ export default function AdminHackathons() {
         <Label>Instructions</Label>
         <Textarea value={instructions} onChange={(e) => setInstructions(e.target.value)} placeholder="Instructions for participants..." className="bg-background/50 border-border/50" />
       </div>
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div className="space-y-2">
           <Label>Start Date</Label>
           <Input type="datetime-local" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="bg-background/50 border-border/50" />
@@ -385,7 +489,7 @@ export default function AdminHackathons() {
         <Label>Registration Deadline</Label>
         <Input type="datetime-local" value={registrationDeadline} onChange={(e) => setRegistrationDeadline(e.target.value)} className="bg-background/50 border-border/50" />
       </div>
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div className="space-y-2">
           <Label>Winner Count</Label>
           <Input type="number" value={winnerCount} onChange={(e) => setWinnerCount(Number(e.target.value))} min={1} max={20} className="bg-background/50 border-border/50" />
@@ -394,6 +498,18 @@ export default function AdminHackathons() {
           <Label>Max Team Size</Label>
           <Input type="number" value={maxTeamSize} onChange={(e) => setMaxTeamSize(Number(e.target.value))} min={1} max={20} className="bg-background/50 border-border/50" />
         </div>
+      </div>
+      <div className="flex items-center justify-between p-3 rounded-xl bg-background/40 border border-border/40">
+        <div>
+          <Label className="text-sm">Enable Food Token System</Label>
+          <p className="text-xs text-muted-foreground">Auto-generate meal QR passes for checked-in participants</p>
+        </div>
+        <input
+          type="checkbox"
+          checked={foodTokensEnabled}
+          onChange={(e) => setFoodTokensEnabled(e.target.checked)}
+          className="h-4 w-4 rounded accent-primary cursor-pointer"
+        />
       </div>
       <Button onClick={handleUpdate} disabled={updateHackathon.isPending} className="w-full bg-gradient-to-r from-primary to-neon-blue hover:opacity-90 text-primary-foreground rounded-xl">
         {updateHackathon.isPending ? "Saving..." : "Save Changes"}
@@ -410,8 +526,11 @@ export default function AdminHackathons() {
             <p className="text-muted-foreground text-sm">Create and manage hackathon events.</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <Button variant="outline" onClick={() => { downloadHackathonSetupCsv(); toast.success("Downloaded Sample Hackathon Setup CSV!"); }} className="rounded-xl gap-2">
+              <FileSpreadsheet className="h-4 w-4 text-primary" /> Sample Setup CSV
+            </Button>
             <Button variant="outline" onClick={() => navigate("/admin/setup-wizard")} className="rounded-xl gap-2">
-              <Wand2 className="h-4 w-4 text-primary" /> Step-by-Step Setup Wizard
+              <Wand2 className="h-4 w-4 text-primary" /> Setup Wizard / Upload CSV
             </Button>
             <Dialog open={open} onOpenChange={(v) => { setOpen(v); if (!v) resetForm(); }}>
               <DialogTrigger asChild>

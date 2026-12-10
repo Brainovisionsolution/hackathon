@@ -78,7 +78,7 @@ export function OrganizersPanel() {
       </CardHeader>
 
       <CardContent className="space-y-6">
-        <form onSubmit={handleAddOrganizer} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end p-3 sm:p-4 rounded-xl bg-background/40 border border-border/40">
+        <form onSubmit={handleAddOrganizer} className="grid grid-cols-1 md:grid-cols-4 gap-3 items-end p-4 rounded-xl bg-background/40 border border-border/40">
           <div className="space-y-1.5">
             <Label htmlFor="org-name" className="text-xs">Organizer Name</Label>
             <Input
@@ -148,112 +148,68 @@ export function OrganizersPanel() {
               No organizers added yet. Add your first organizer above to generate a code like MS0001.
             </p>
           ) : (
-            <>
-              <div className="md:hidden space-y-3">
-                {organizers.map((org: any) => (
-                  <div key={org.id} className="p-3.5 rounded-xl bg-background/40 border border-border/50 space-y-2.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-1.5">
-                        <Badge className="font-mono tracking-wider bg-primary/15 text-primary border border-primary/30">
-                          {org.organizer_code}
-                        </Badge>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          className="h-7 w-7 text-muted-foreground hover:text-foreground"
-                          onClick={() => handleCopyCode(org.organizer_code)}
-                          title="Copy code"
-                        >
-                          <Copy className="h-3.5 w-3.5" />
-                        </Button>
-                      </div>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        className="h-8 w-8 text-destructive hover:bg-destructive/10"
-                        onClick={() => handleDelete(org.id, org.name)}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </div>
-                    <div>
-                      <p className="font-semibold text-sm">{org.name}</p>
-                      <p className="text-xs text-muted-foreground flex items-center gap-1.5 mt-1 break-all">
-                        <Mail className="h-3.5 w-3.5 shrink-0" /> {org.email}
-                      </p>
-                      <p className="text-xs text-muted-foreground flex items-center gap-1.5 mt-1">
-                        <Phone className="h-3.5 w-3.5 shrink-0" /> {org.phone}
-                      </p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              <div className="hidden md:block rounded-xl overflow-x-auto border border-border/50">
-                <Table>
-                  <TableHeader>
-                    <TableRow className="bg-muted/50">
-                      <TableHead>Organizer Code</TableHead>
-                      <TableHead>Name</TableHead>
-                      <TableHead>Email ID</TableHead>
-                      <TableHead>Phone No</TableHead>
-                      <TableHead>Added On</TableHead>
-                      <TableHead className="w-[80px] text-right">Actions</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {organizers.map((org: any) => (
-                      <TableRow key={org.id} className="hover:bg-muted/30">
-                        <TableCell>
-                          <div className="inline-flex items-center gap-1.5">
-                            <Badge className="font-mono tracking-wider bg-primary/15 text-primary border border-primary/30 hover:bg-primary/20">
-                              {org.organizer_code}
-                            </Badge>
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="icon"
-                              className="h-6 w-6 text-muted-foreground hover:text-foreground"
-                              onClick={() => handleCopyCode(org.organizer_code)}
-                              title="Copy code"
-                            >
-                              <Copy className="h-3 w-3" />
-                            </Button>
-                          </div>
-                        </TableCell>
-                        <TableCell className="font-medium">{org.name}</TableCell>
-                        <TableCell>
-                          <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-                            <Mail className="h-3.5 w-3.5" /> {org.email}
-                          </span>
-                        </TableCell>
-                        <TableCell>
-                          <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-                            <Phone className="h-3.5 w-3.5" /> {org.phone}
-                          </span>
-                        </TableCell>
-                        <TableCell className="text-xs text-muted-foreground">
-                          {org.created_at ? new Date(org.created_at).toLocaleDateString() : "—"}
-                        </TableCell>
-                        <TableCell className="text-right">
+            <div className="rounded-xl overflow-hidden border border-border/50">
+              <Table>
+                <TableHeader>
+                  <TableRow className="bg-muted/50">
+                    <TableHead>Organizer Code</TableHead>
+                    <TableHead>Name</TableHead>
+                    <TableHead>Email ID</TableHead>
+                    <TableHead>Phone No</TableHead>
+                    <TableHead>Added On</TableHead>
+                    <TableHead className="w-[80px] text-right">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {organizers.map((org: any) => (
+                    <TableRow key={org.id} className="hover:bg-muted/30">
+                      <TableCell>
+                        <div className="inline-flex items-center gap-1.5">
+                          <Badge className="font-mono tracking-wider bg-primary/15 text-primary border border-primary/30 hover:bg-primary/20">
+                            {org.organizer_code}
+                          </Badge>
                           <Button
                             type="button"
                             variant="ghost"
                             size="icon"
-                            className="h-8 w-8 text-destructive hover:bg-destructive/10"
-                            onClick={() => handleDelete(org.id, org.name)}
+                            className="h-6 w-6 text-muted-foreground hover:text-foreground"
+                            onClick={() => handleCopyCode(org.organizer_code)}
+                            title="Copy code"
                           >
-                            <Trash2 className="h-4 w-4" />
+                            <Copy className="h-3 w-3" />
                           </Button>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
-            </>
+                        </div>
+                      </TableCell>
+                      <TableCell className="font-medium">{org.name}</TableCell>
+                      <TableCell>
+                        <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+                          <Mail className="h-3.5 w-3.5" /> {org.email}
+                        </span>
+                      </TableCell>
+                      <TableCell>
+                        <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+                          <Phone className="h-3.5 w-3.5" /> {org.phone}
+                        </span>
+                      </TableCell>
+                      <TableCell className="text-xs text-muted-foreground">
+                        {org.created_at ? new Date(org.created_at).toLocaleDateString() : "—"}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="h-8 w-8 text-destructive hover:bg-destructive/10"
+                          onClick={() => handleDelete(org.id, org.name)}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
           )}
         </div>
       </CardContent>

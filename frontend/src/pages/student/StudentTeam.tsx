@@ -168,7 +168,7 @@ export default function StudentTeam() {
 
   const copyTeamId = () => {
     if (!teamData) return;
-    navigator.clipboard.writeText(teamData.id);
+    navigator.clipboard.writeText((teamData as any).team_code || teamData.id);
     setCopied(true);
     toast.success("Team ID copied!");
     setTimeout(() => setCopied(false), 2000);
@@ -221,7 +221,7 @@ export default function StudentTeam() {
   return (
     <DashboardLayout>
       <div className="space-y-6 max-w-3xl">
-        <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="flex flex-wrap items-center justify-between gap-3">
+        <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="flex items-center justify-between">
           <div>
             <h1 className="text-2xl font-bold">My Team</h1>
             <p className="text-muted-foreground text-sm">Manage your team members.</p>
@@ -270,7 +270,14 @@ export default function StudentTeam() {
                   <Users className="h-5 w-5 text-primary-foreground" />
                 </div>
                 <div>
-                  <CardTitle className="text-lg">{teamData.name}</CardTitle>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <CardTitle className="text-lg">{teamData.name}</CardTitle>
+                    {(teamData as any)?.team_code && (
+                      <Badge variant="outline" className="font-mono text-xs border-primary/40 text-primary bg-primary/10">
+                        {(teamData as any).team_code}
+                      </Badge>
+                    )}
+                  </div>
                   <p className="text-xs text-muted-foreground">
                     {(teamData as any)?.domain_name || (teamData as any)?.domains?.name || "No domain"} • {members.length}/{maxTeamSize} members
                   </p>
@@ -339,7 +346,7 @@ export default function StudentTeam() {
                     initial={{ opacity: 0, x: -12 }}
                     animate={{ opacity: 1, x: 0 }}
                     transition={{ delay: i * 0.05 }}
-                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-xl bg-background/30 border border-border/30"
+                    className="flex items-center justify-between p-3 rounded-xl bg-background/30 border border-border/30"
                   >
                     <div className="flex items-center gap-3">
                       <Avatar className="h-9 w-9">

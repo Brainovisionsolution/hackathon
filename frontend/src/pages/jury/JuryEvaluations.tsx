@@ -6,9 +6,10 @@ import { Slider } from "@/components/ui/slider";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import {
   Lock, CheckCircle, Circle, Users, ChevronDown, ChevronUp,
-  Download, FileText, ExternalLink, Star, Send, RotateCcw
+  Download, FileText, ExternalLink, Star, Send, RotateCcw, Search, EyeOff
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useState, useMemo } from "react";
@@ -87,33 +88,59 @@ interface EvalFormProps {
   phase: any;
   onSaved: () => void;
   isLocked: boolean;
+  teamIdOnly?: boolean;
 }
 
-function PhaseEvalForm({ team, phase, onSaved, isLocked }: EvalFormProps) {
+function PhaseEvalForm({ team, phase, onSaved, isLocked, teamIdOnly }: EvalFormProps) {
   const { user } = useAuth();
   const qc = useQueryClient();
   const createEval = useCreateEvaluation();
 
-  // Parse evaluation_schema from domain
+  // Parse evaluation_schema from domain and filter by allowed_criteria_indices if scoped for this phase/assignment
   const criteria: { key: string; name: string; max: number }[] = useMemo(() => {
+    let allCriteria: { key: string; name: string; max: number }[] = [];
     if (team.evaluation_schema) {
       try {
         const parsed = JSON.parse(team.evaluation_schema);
-        if (Array.isArray(parsed) && parsed.length > 0)
-          return parsed.map((c: any) => ({
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          allCriteria = parsed.map((c: any) => ({
             key: c.name.toLowerCase().replace(/[^a-z0-9]/g, "_"),
             name: c.name,
             max: parseInt(c.max_score) || 10,
           }));
+        }
       } catch (_) {}
     }
-    return [
-      { key: "innovation", name: "Innovation", max: 25 },
-      { key: "technical", name: "Technical Depth", max: 25 },
-      { key: "feasibility", name: "Feasibility", max: 25 },
-      { key: "presentation", name: "Presentation", max: 25 },
-    ];
-  }, [team.evaluation_schema]);
+    if (allCriteria.length === 0) {
+      allCriteria = [
+        { key: "innovation", name: "Innovation", max: 25 },
+        { key: "technical", name: "Technical Depth", max: 25 },
+        { key: "feasibility", name: "Feasibility", max: 25 },
+        { key: "presentation", name: "Presentation", max: 25 },
+      ];
+    }
+
+    let allowedIndices: number[] | null = null;
+    if (Array.isArray(phase.allowed_criteria_indices) && phase.allowed_criteria_indices.length > 0) {
+      allowedIndices = phase.allowed_criteria_indices.map(Number);
+    } else if (phase.criteria_indices) {
+      try {
+        const parsedIdx = typeof phase.criteria_indices === "string"
+          ? JSON.parse(phase.criteria_indices)
+          : phase.criteria_indices;
+        if (Array.isArray(parsedIdx) && parsedIdx.length > 0) {
+          allowedIndices = parsedIdx.map(Number);
+        }
+      } catch { /* ignore */ }
+    }
+
+    if (allowedIndices && allowedIndices.length > 0) {
+      const scoped = allCriteria.filter((_, idx) => allowedIndices!.includes(idx));
+      if (scoped.length > 0) return scoped;
+    }
+
+    return allCriteria;
+  }, [team.evaluation_schema, phase.allowed_criteria_indices, phase.criteria_indices]);
 
   const maxTotal = criteria.reduce((s, c) => s + c.max, 0);
   const initScores = () => {
@@ -147,10 +174,11 @@ function PhaseEvalForm({ team, phase, onSaved, isLocked }: EvalFormProps) {
         feedback,
         submission_status: rejectSubmission ? "rejected" : "submitted",
       });
+      const teamLabel = teamIdOnly ? (team.team_code || team.team_id) : team.team_name;
       toast.success(
         rejectSubmission
-          ? `Submission rejected for ${team.team_name} — ${phase.name}`
-          : `✅ Evaluation saved for ${team.team_name} — ${phase.name}`
+          ? `Submission rejected for ${teamLabel} — ${phase.name}`
+          : `✅ Evaluation saved for ${teamLabel} — ${phase.name}`
       );
       qc.invalidateQueries({ queryKey: ["my-assigned-teams"] });
       qc.invalidateQueries({ queryKey: ["leaderboard"] });
@@ -207,9 +235,9 @@ function PhaseEvalForm({ team, phase, onSaved, isLocked }: EvalFormProps) {
 
       {/* Scoring sliders */}
       <div className="space-y-3">
-        <div className="flex items-center justify-between">
-          <Label className="text-xs text-muted-foreground flex items-center gap-1">
-            <Star className="h-3 w-3" /> Scoring
+        <div className="flex items-center justify-between flex-wrap gap-2">
+          <Label className="text-xs text-muted-foreground flex items-center gap-1.5">
+            <Star className="h-3 w-3" /> Scoring ({criteria.length} criteria assigned for this round)
           </Label>
           <span className="text-lg font-bold gradient-text">{total}<span className="text-muted-foreground text-xs font-normal">/{maxTotal}</span></span>
         </div>
@@ -270,10 +298,11 @@ function PhaseEvalForm({ team, phase, onSaved, isLocked }: EvalFormProps) {
 }
 
 // ---------- Team card (expandable) ----------
-function TeamCard({ team }: { team: any }) {
+function TeamCard({ team, teamIdOnly }: { team: any; teamIdOnly: boolean }) {
   const [expanded, setExpanded] = useState(false);
   const [activePhase, setActivePhase] = useState<string | null>(null);
   const isLocked = !!team.results_locked;
+  const displayTeamCode = team.team_code || String(team.team_id || "").slice(0, 8).toUpperCase();
 
   const evaluablePhases = (team.phases || []).filter((p: any) => isEvaluableSlot(p) || p.submission || p.evaluation);
   const evaluatedPhases = evaluablePhases.filter((p: any) => p.evaluation);
@@ -284,15 +313,28 @@ function TeamCard({ team }: { team: any }) {
       {/* Header */}
       <button
         onClick={() => setExpanded(e => !e)}
-        className="w-full flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 p-3 sm:p-4 hover:bg-background/20 transition-colors"
+        className="w-full flex items-center justify-between p-4 hover:bg-background/20 transition-colors"
       >
         <div className="flex items-center gap-3 text-left min-w-0">
           <div className="h-9 w-9 rounded-full bg-gradient-to-br from-primary/30 to-neon-blue/30 flex items-center justify-center shrink-0">
-            <span className="text-sm font-bold text-primary">{team.team_name?.charAt(0)}</span>
+            <span className="text-sm font-bold font-mono text-primary">
+              {teamIdOnly ? "#" : team.team_name?.charAt(0)}
+            </span>
           </div>
           <div className="min-w-0">
-            <p className="font-semibold text-sm truncate">{team.team_name}</p>
-            <p className="text-xs text-muted-foreground truncate">{team.domain_name || "No domain"} • {team.hackathon_name}</p>
+            <p className="font-semibold text-sm flex items-center gap-1.5 flex-wrap">
+              {teamIdOnly ? (
+                <span className="font-mono text-primary tracking-wide">Team ID: {displayTeamCode}</span>
+              ) : (
+                <>
+                  <span>{team.team_name}</span>
+                  <Badge variant="outline" className="font-mono text-[10px] border-primary/40 text-primary">
+                    {displayTeamCode}
+                  </Badge>
+                </>
+              )}
+            </p>
+            <p className="text-xs text-muted-foreground">{team.domain_name || "No domain"} • {team.hackathon_name}</p>
           </div>
         </div>
         <div className="flex items-center gap-2 shrink-0">
@@ -319,8 +361,8 @@ function TeamCard({ team }: { team: any }) {
             className="overflow-hidden"
           >
             <div className="px-4 pb-4 space-y-4 border-t border-border/30">
-              {/* Team members */}
-              {team.members?.length > 0 && (
+              {/* Team members (hidden in Team ID Only blind mode) */}
+              {!teamIdOnly && team.members?.length > 0 && (
                 <div className="pt-3 flex flex-wrap gap-1.5">
                   <Label className="w-full text-xs text-muted-foreground flex items-center gap-1 mb-1">
                     <Users className="h-3 w-3" /> Members
@@ -372,6 +414,7 @@ function TeamCard({ team }: { team: any }) {
                         team={team}
                         phase={phase}
                         isLocked={isLocked}
+                        teamIdOnly={teamIdOnly}
                         onSaved={() => {}}
                       />
                     );
@@ -393,6 +436,20 @@ export default function JuryEvaluations() {
   const { data: teams, isLoading } = useMyAssignedTeams();
   const { data: hackathons } = useHackathons();
   const [search, setSearch] = useState("");
+  const [teamIdOnly, setTeamIdOnly] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem("jury_team_id_only_mode") === "1";
+    } catch {
+      return false;
+    }
+  });
+
+  const handleToggleTeamIdOnly = (checked: boolean) => {
+    setTeamIdOnly(checked);
+    try {
+      localStorage.setItem("jury_team_id_only_mode", checked ? "1" : "0");
+    } catch { /* ignore */ }
+  };
 
   const lockedHackathonIds = useMemo(
     () => new Set((hackathons || []).filter((h: any) => h.results_locked).map((h: any) => h.id)),
@@ -403,11 +460,18 @@ export default function JuryEvaluations() {
     [teams, lockedHackathonIds]
   );
 
-  const filteredTeams = useMemo(() =>
-    (teams || []).filter((t: any) =>
-      !search || t.team_name.toLowerCase().includes(search.toLowerCase()) ||
-      t.domain_name?.toLowerCase().includes(search.toLowerCase())
-    ), [teams, search]);
+  const filteredTeams = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return (teams || []).filter((t: any) => {
+      if (!q) return true;
+      const idMatch =
+        (t.team_code || "").toLowerCase().includes(q) ||
+        (t.team_id || "").toLowerCase().includes(q);
+      const domainMatch = (t.domain_name || "").toLowerCase().includes(q);
+      if (teamIdOnly) return idMatch || domainMatch;
+      return idMatch || domainMatch || (t.team_name || "").toLowerCase().includes(q);
+    });
+  }, [teams, search, teamIdOnly]);
 
   const totalPending = useMemo(() =>
     (teams || []).reduce((sum: number, t: any) =>
@@ -431,7 +495,7 @@ export default function JuryEvaluations() {
           <div>
             <h1 className="text-2xl font-bold">Evaluation Panel</h1>
             <p className="text-muted-foreground text-sm">
-              {(teams || []).length} team(s) assigned · {totalPending} submission(s) pending
+              {(teams || []).length} team(s) assigned · {totalPending} assigned round(s) pending · Showing only phases &amp; rubric criteria assigned to you
             </p>
           </div>
           {totalPending > 0 && (
@@ -461,19 +525,36 @@ export default function JuryEvaluations() {
           </Card>
         ) : (
           <>
-            <Input
-              placeholder="Search teams or domains..."
-              value={search}
-              onChange={e => setSearch(e.target.value)}
-              className="bg-background/50 border-border/50 rounded-xl max-w-sm"
-            />
-            <div className="space-y-3">
-              {filteredTeams.map((team: any) => (
-                <TeamCard
-                  key={team.team_id}
-                  team={{ ...team, results_locked: team.results_locked || lockedHackathonIds.has(team.hackathon_id) }}
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="relative flex-1 min-w-[240px] max-w-md">
+                <Search className="h-4 w-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
+                <Input
+                  placeholder={teamIdOnly ? "Search by Team ID (e.g. MS26-101) or domain..." : "Search by Team ID (MS26-101), team name, or domain..."}
+                  value={search}
+                  onChange={e => setSearch(e.target.value)}
+                  className="pl-9 bg-background/50 border-border/50 rounded-xl"
                 />
-              ))}
+              </div>
+              <label className="flex items-center gap-2 text-xs cursor-pointer bg-background/50 border border-border/50 px-3 py-2 rounded-xl">
+                <EyeOff className="h-3.5 w-3.5 text-primary" />
+                <span>View by Team ID Only</span>
+                <Switch checked={teamIdOnly} onCheckedChange={handleToggleTeamIdOnly} />
+              </label>
+            </div>
+            <div className="space-y-3">
+              {filteredTeams.length === 0 ? (
+                <Card className="glass-card p-6 text-center text-sm text-muted-foreground">
+                  No assigned teams match &ldquo;{search}&rdquo;.
+                </Card>
+              ) : (
+                filteredTeams.map((team: any) => (
+                  <TeamCard
+                    key={team.team_id}
+                    team={{ ...team, results_locked: team.results_locked || lockedHackathonIds.has(team.hackathon_id) }}
+                    teamIdOnly={teamIdOnly}
+                  />
+                ))
+              )}
             </div>
           </>
         )}

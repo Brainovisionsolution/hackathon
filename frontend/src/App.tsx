@@ -5,11 +5,13 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { ProtectedRoute } from "@/components/auth/ProtectedRoute";
+import { PwaManager } from "@/components/PwaManager";
 
 // Auth pages
 import Login from "./pages/auth/Login";
 import AdminLogin from "./pages/auth/AdminLogin";
 import OrganizerLogin from "./pages/auth/OrganizerLogin";
+import FoodDistributorLogin from "./pages/auth/FoodDistributorLogin";
 import Signup from "./pages/auth/Signup";
 import ForgotPassword from "./pages/auth/ForgotPassword";
 import ResetPassword from "./pages/auth/ResetPassword";
@@ -25,12 +27,14 @@ import JoinTeam from "./pages/student/JoinTeam";
 import JuryDashboard from "./pages/jury/JuryDashboard";
 import JuryEvaluations from "./pages/jury/JuryEvaluations";
 
-// Organizer pages
+// Organizer & Food Distributor pages
 import OrganizerDashboard from "./pages/organizer/OrganizerDashboard";
+import FoodDistributorDashboard from "./pages/food/FoodDistributorDashboard";
 
 // Admin pages
 import AdminDashboard from "./pages/admin/AdminDashboard";
 import AdminOrganizers from "./pages/admin/AdminOrganizers";
+import AdminFoodTokens from "./pages/admin/AdminFoodTokens";
 import AdminHackathons from "./pages/admin/AdminHackathons";
 import AdminDomains from "./pages/admin/AdminDomains";
 import AdminPhases from "./pages/admin/AdminPhases";
@@ -57,6 +61,7 @@ const App = () => (
     <TooltipProvider>
       <Toaster />
       <Sonner />
+      <PwaManager />
       <BrowserRouter>
         <AuthProvider>
           <Routes>
@@ -64,6 +69,7 @@ const App = () => (
             <Route path="/login" element={<Login />} />
             <Route path="/admin-login" element={<AdminLogin />} />
             <Route path="/organizer-login" element={<OrganizerLogin />} />
+            <Route path="/food-distributor-login" element={<FoodDistributorLogin />} />
             <Route path="/signup" element={<Signup />} />
             <Route path="/forgot-password" element={<ForgotPassword />} />
             <Route path="/reset-password" element={<ResetPassword />} />
@@ -84,12 +90,14 @@ const App = () => (
             <Route path="/jury" element={<ProtectedRoute allowedRoles={["jury"]}><JuryDashboard /></ProtectedRoute>} />
             <Route path="/jury/evaluations" element={<ProtectedRoute allowedRoles={["jury"]}><JuryEvaluations /></ProtectedRoute>} />
 
-            {/* Organizer */}
+            {/* Organizer & Food Distributor */}
             <Route path="/organizer" element={<ProtectedRoute allowedRoles={["organizer"]}><OrganizerDashboard /></ProtectedRoute>} />
+            <Route path="/food-distributor" element={<ProtectedRoute allowedRoles={["food_distributor"]}><FoodDistributorDashboard /></ProtectedRoute>} />
 
             {/* Admin */}
             <Route path="/admin" element={<ProtectedRoute allowedRoles={["admin"]}><AdminDashboard /></ProtectedRoute>} />
             <Route path="/admin/organizers" element={<ProtectedRoute allowedRoles={["admin"]}><AdminOrganizers /></ProtectedRoute>} />
+            <Route path="/admin/food-tokens" element={<ProtectedRoute allowedRoles={["admin"]}><AdminFoodTokens /></ProtectedRoute>} />
             <Route path="/admin/hackathons" element={<ProtectedRoute allowedRoles={["admin"]}><AdminHackathons /></ProtectedRoute>} />
             <Route path="/admin/setup-wizard" element={<ProtectedRoute allowedRoles={["admin"]}><AdminSetupWizard /></ProtectedRoute>} />
             <Route path="/admin/domains" element={<ProtectedRoute allowedRoles={["admin"]}><AdminDomains /></ProtectedRoute>} />

@@ -23,6 +23,7 @@ async function testBackend() {
     let createdHackathonId = null;
     let createdInquiryId = null;
     let createdOrganizerId = null;
+    let createdDistributorId = null;
 
     function log(msg) {
         console.log(msg);
@@ -51,13 +52,13 @@ async function testBackend() {
         // 2. Admin Login (dedicated hidden admin endpoint; public /auth/login blocks admin)
         const publicAdminAttempt = await api('/auth/login', {
             method: 'POST',
-            body: JSON.stringify({ email: 'it@brainovision.in', password: 'Brain@0987654' }),
+            body: JSON.stringify({ email: 'it@brainovision.in', password: 'Admin@0987' }),
         });
         assert.strictEqual(publicAdminAttempt.status, 401);
 
         const adminLogin = await api('/auth/admin-login', {
             method: 'POST',
-            body: JSON.stringify({ email: 'it@brainovision.in', password: 'Brain@0987654' }),
+            body: JSON.stringify({ email: 'it@brainovision.in', password: 'Admin@0987' }),
         });
         assert.strictEqual(adminLogin.status, 200);
         assert.ok(adminLogin.data.token);
@@ -371,6 +372,28 @@ async function testBackend() {
         // Round 1 (90) + Round 2 (45) = 135 integrated across rounds
         assert.strictEqual(integratedLb.data[0].calculated_score, 135);
         assert.strictEqual(integratedLb.data[0].avg_score, 135);
+        assert.strictEqual(integratedLb.data[0].domain_rank, 1);
+        assert.strictEqual(integratedLb.data[0].jury_scores.length, 2);
+
+        const bulkOverrideRes = await api('/admin/leaderboard/bulk-override', {
+            method: 'PUT',
+            body: JSON.stringify({
+                hackathon_id: createdHackathonId,
+                overrides: [{ team_id: teamId, manual_score: 142, manual_rank: 1, admin_adjustment_note: 'Batch adjusted' }],
+            }),
+        }, adminToken);
+        assert.strictEqual(bulkOverrideRes.status, 200);
+        assert.strictEqual(bulkOverrideRes.data.updated, 1);
+
+        const bulkResetRes = await api('/admin/leaderboard/bulk-override', {
+            method: 'PUT',
+            body: JSON.stringify({
+                hackathon_id: createdHackathonId,
+                overrides: [{ team_name: 'Audit Team', reset: true }],
+            }),
+        }, adminToken);
+        assert.strictEqual(bulkResetRes.status, 200);
+        assert.strictEqual(bulkResetRes.data.updated, 1);
 
         const overrideRes = await api(`/admin/leaderboard/${teamId}/override`, {
             method: 'PUT',
@@ -473,16 +496,367 @@ async function testBackend() {
         assert.strictEqual(checkedTeam.checked_in_by_code, orgRes.data.organizer_code);
         log(`13. Organizer Creation (${orgRes.data.organizer_code}), Organizer Login, Team Check-In & Admin Sync OK`);
 
+        // 14. Partial Team Check-In (3 registered, 2 came -> 1 pending) & Food Token QR System
+        const reqJoin3 = await api('/join-requests', {
+            method: 'POST',
+            body: JSON.stringify({ hackathon_id: createdHackathonId }),
+        }, s3.data.token);
+        assert.strictEqual(reqJoin3.status, 200);
+        const approveReq3 = await api(`/join-requests/${reqJoin3.data.id}`, {
+            method: 'PUT',
+            body: JSON.stringify({ status: 'approved' }),
+        }, adminToken);
+        assert.strictEqual(approveReq3.status, 200);
+
+        const team3 = await api('/teams', {
+            method: 'POST',
+            body: JSON.stringify({
+                name: `Partial Checkin Team ${suffix}`,
+                hackathon_id: createdHackathonId,
+                domain_id: dom.data.id,
+            }),
+        }, s3.data.token);
+        assert.strictEqual(team3.status, 201);
+        const team3Id = team3.data.id;
+
+        // Update partial check-in: 3 registered, 2 came -> 1 pending
+        const partialCheckin = await api(`/organizer/teams/${team3Id}/checkin`, {
+            method: 'PUT',
+            body: JSON.stringify({
+                registered_count: 3,
+                checked_in_count: 2,
+                checkin_notes: '2 arrived, 1 on the way',
+            }),
+        }, orgToken);
+        assert.strictEqual(partialCheckin.status, 200);
+        assert.strictEqual(partialCheckin.data.checkin_status, 'partial');
+        assert.strictEqual(partialCheckin.data.registered_count, 3);
+        assert.strictEqual(partialCheckin.data.checked_in_count, 2);
+        assert.strictEqual(partialCheckin.data.pending_count, 1);
+
+        // Enable Food Token System & create meal slots (Morning Breakfast, Afternoon Lunch)
+        const nowIso = new Date(Date.now() - 10 * 60000).toISOString();
+        const laterIso = new Date(Date.now() + 120 * 60000).toISOString();
+        const nextStartIso = new Date(Date.now() + 180 * 60000).toISOString();
+        const nextEndIso = new Date(Date.now() + 300 * 60000).toISOString();
+
+        const syncFood = await api(`/admin/hackathons/${createdHackathonId}/food-slots/sync`, {
+            method: 'POST',
+            body: JSON.stringify({
+                food_tokens_enabled: true,
+                slots: [
+                    { sort_order: 1, name: 'Morning Breakfast', meal_type: 'breakfast', start_time: nowIso, end_time: laterIso, allocated_count: null, is_active: true },
+                    { sort_order: 2, name: 'Afternoon Lunch', meal_type: 'lunch', start_time: nextStartIso, end_time: nextEndIso, allocated_count: 50, is_active: true },
+                ],
+            }),
+        }, adminToken);
+        assert.strictEqual(syncFood.status, 200);
+        assert.strictEqual(syncFood.data.hackathon.food_tokens_enabled, true);
+        // Auto food count equals total checked-in participants across hackathon (Team 1 has 2 checked-in? No, Team 1 was 0; adminAddedTeam had 1; team3 has 2 -> total 3)
+        assert.ok(syncFood.data.stats.total_checked_in_participants >= 2);
+        assert.strictEqual(syncFood.data.slots[0].target_food_count, syncFood.data.stats.total_checked_in_participants);
+        assert.strictEqual(syncFood.data.slots[1].target_food_count, 50);
+
+        // Student s3 checks their Food Pass -> gets QR for Morning Breakfast
+        const s3PassBefore = await api(`/student/food-pass?hackathon_id=${createdHackathonId}`, {}, s3.data.token);
+        assert.strictEqual(s3PassBefore.status, 200);
+        assert.strictEqual(s3PassBefore.data.enabled, true);
+        assert.strictEqual(s3PassBefore.data.checked_in, true);
+        assert.strictEqual(s3PassBefore.data.current_token.slot_name, 'Morning Breakfast');
+        const breakfastQr = s3PassBefore.data.current_token.qr_token;
+        assert.ok(breakfastQr && breakfastQr.startsWith('FD-'));
+
+        // Create Food Distributor & log in
+        const fdRes = await api('/admin/food-distributors', {
+            method: 'POST',
+            body: JSON.stringify({
+                name: `Food Counter ${suffix}`,
+                email: `food_${suffix}@test.com`,
+                phone: '9876543211',
+            }),
+        }, adminToken);
+        assert.strictEqual(fdRes.status, 201);
+        assert.match(fdRes.data.distributor_code, /^FD\d{4}$/);
+        createdDistributorId = fdRes.data.id;
+
+        const fdLogin = await api('/auth/food-distributor-login', {
+            method: 'POST',
+            body: JSON.stringify({ email: `food_${suffix}@test.com`, distributor_code: fdRes.data.distributor_code }),
+        });
+        assert.strictEqual(fdLogin.status, 200);
+        assert.strictEqual(fdLogin.data.user.role, 'food_distributor');
+        const fdToken = fdLogin.data.token;
+
+        // Redeem Morning Breakfast QR
+        const redeemRes = await api('/food-distributor/redeem', {
+            method: 'POST',
+            body: JSON.stringify({ qr_token: breakfastQr }),
+        }, fdToken);
+        assert.strictEqual(redeemRes.status, 200);
+        assert.strictEqual(redeemRes.data.redeemed.status, 'used');
+        assert.strictEqual(redeemRes.data.next_slot.name, 'Afternoon Lunch');
+
+        // Re-scanning expired QR must fail with 409
+        const rescanRes = await api('/food-distributor/redeem', {
+            method: 'POST',
+            body: JSON.stringify({ qr_token: breakfastQr }),
+        }, fdToken);
+        assert.strictEqual(rescanRes.status, 409);
+
+        // Student s3 Food Pass automatically advances to Afternoon Lunch
+        const s3PassAfter = await api(`/student/food-pass?hackathon_id=${createdHackathonId}`, {}, s3.data.token);
+        assert.strictEqual(s3PassAfter.status, 200);
+        assert.strictEqual(s3PassAfter.data.slots[0].token_status, 'used');
+        assert.strictEqual(s3PassAfter.data.slots[0].qr_token, null);
+        assert.strictEqual(s3PassAfter.data.current_token.slot_name, 'Afternoon Lunch');
+        log(`14. Partial Check-In (3 reg / 2 came / 1 pending) & Food Token QR Lifecycle (${fdRes.data.distributor_code}) OK`);
+
+        // 15. Enhanced Domain-Wise Participant Bulk Upload (with Team ID & Password) & Bulk Jury Upload
+        const teamCodeA = `TM${String(suffix).slice(-5)}A`;
+        const teamCodeB = `TM${String(suffix).slice(-5)}B`;
+        const bulkPartRes = await api('/admin/bulk-upload', {
+            method: 'POST',
+            body: JSON.stringify({
+                hackathon_id: createdHackathonId,
+                participants: [
+                    {
+                        team_id: teamCodeA,
+                        password: 'TeamAlpha@123',
+                        payment_date: '01/12/2026 10:00:00',
+                        how_many_of_your_team: '3 Members',
+                        team_lead_name: 'Bulk Lead One',
+                        team_lead_email_id: `bulkp1_${suffix}@test.com`,
+                        team_lead_mobile_number: '919876543210',
+                        college_or_organization_name: 'PSCMR Engineering College',
+                        selected_domain: 'AI & Automations',
+                        team_name: 'NEXORA',
+                        how_will_you_attend_the_hackathon: 'Offline (PSCMR College premises)',
+                        gender: 'Female',
+                        city: 'Vijayawada',
+                        address: 'Kothapeta',
+                        state_name: 'Andhra Pradesh',
+                        referred_by: 'Faculty POC',
+                    },
+                    {
+                        team_id: teamCodeB,
+                        password: 'TeamBeta@456',
+                        payment_date: '02/12/2026 11:00:00',
+                        how_many_of_your_team: '2 Members',
+                        team_lead_name: 'Bulk Lead Two',
+                        team_lead_email_id: `bulkp2_${suffix}@test.com`,
+                        team_lead_mobile_number: '919123456789',
+                        college_or_organization_name: 'VIT-AP University',
+                        selected_domain: 'Open Domain',
+                        team_name: 'NEXORA',
+                        how_will_you_attend_the_hackathon: 'Offline (PSCMR College premises)',
+                        gender: 'Male',
+                        city: 'Amaravati',
+                        state_name: 'Andhra Pradesh',
+                    },
+                ],
+            }),
+        }, adminToken);
+        assert.strictEqual(bulkPartRes.status, 200);
+        assert.strictEqual(bulkPartRes.data.created, 2);
+        assert.strictEqual(bulkPartRes.data.teams_created, 2); // Separate NEXORA teams across different leaders/team_ids
+        assert.strictEqual(bulkPartRes.data.domain_breakdown['AI & Automations'].teams, 1);
+        assert.strictEqual(bulkPartRes.data.domain_breakdown['Open Domain'].teams, 1);
+
+        // Login with Team ID & Password from CSV
+        const teamALoginBad = await api('/auth/login', {
+            method: 'POST',
+            body: JSON.stringify({ email: teamCodeA, password: 'WrongPassword' }),
+        });
+        assert.strictEqual(teamALoginBad.status, 401);
+
+        const teamALogin = await api('/auth/login', {
+            method: 'POST',
+            body: JSON.stringify({ email: teamCodeA, password: 'TeamAlpha@123' }),
+        });
+        assert.strictEqual(teamALogin.status, 200);
+        assert.strictEqual(teamALogin.data.user.role, 'student');
+        assert.strictEqual(teamALogin.data.user.team_code, teamCodeA);
+
+        const teamBEmailLogin = await api('/auth/login', {
+            method: 'POST',
+            body: JSON.stringify({ email: `bulkp2_${suffix}@test.com`, password: 'TeamBeta@456' }),
+        });
+        assert.strictEqual(teamBEmailLogin.status, 200);
+        assert.strictEqual(teamBEmailLogin.data.user.team_code, teamCodeB);
+
+        // Verify password update on re-upload of existing participant
+        const reuploadRes = await api('/admin/bulk-upload', {
+            method: 'POST',
+            body: JSON.stringify({
+                hackathon_id: createdHackathonId,
+                participants: [
+                    {
+                        team_id: teamCodeA,
+                        password: 'TeamAlphaUpdated@999',
+                        team_lead_name: 'Bulk Lead One',
+                        team_lead_email_id: `bulkp1_${suffix}@test.com`,
+                        team_name: 'NEXORA',
+                        selected_domain: 'AI & Automations',
+                    },
+                ],
+            }),
+        }, adminToken);
+        assert.strictEqual(reuploadRes.status, 200);
+
+        const teamALoginUpdated = await api('/auth/login', {
+            method: 'POST',
+            body: JSON.stringify({ email: teamCodeA, password: 'TeamAlphaUpdated@999' }),
+        });
+        assert.strictEqual(teamALoginUpdated.status, 200);
+
+        const bulkUsersAfterP = await api('/admin/users', {}, adminToken);
+        for (const em of [`bulkp1_${suffix}@test.com`, `bulkp2_${suffix}@test.com`]) {
+            const found = bulkUsersAfterP.data.find((u) => u.email === em);
+            if (found) createdUserIds.push(found.id);
+        }
+
+        const juryCode = `JURY${String(suffix).slice(-5)}`;
+        const bulkJuryRes = await api('/admin/bulk-upload-jury', {
+            method: 'POST',
+            body: JSON.stringify({
+                hackathon_id: createdHackathonId,
+                jury_members: [
+                    {
+                        jury_id: juryCode,
+                        name: 'Bulk Jury One',
+                        email: `bulkjury_${suffix}@test.com`,
+                        password: 'JuryPassword@99',
+                        phone: '9876543219',
+                        organization: 'IIT Hyderabad',
+                        domain: 'AI & Automations',
+                        expertise: 'Agentic AI',
+                        approved: true,
+                    },
+                ],
+            }),
+        }, adminToken);
+        assert.strictEqual(bulkJuryRes.status, 200);
+        assert.strictEqual(bulkJuryRes.data.created, 1);
+        assert.strictEqual(bulkJuryRes.data.domains_assigned, 1);
+
+        const bulkJuryLogin = await api('/auth/login', {
+            method: 'POST',
+            body: JSON.stringify({ email: juryCode, password: 'JuryPassword@99' }),
+        });
+        assert.strictEqual(bulkJuryLogin.status, 200);
+        assert.strictEqual(bulkJuryLogin.data.user.role, 'jury');
+        assert.strictEqual(bulkJuryLogin.data.user.jury_code, juryCode);
+        createdUserIds.push(bulkJuryLogin.data.user.id);
+        log(`15. Domain-Wise Bulk Participant Upload & Bulk Jury Upload (${juryCode} login) OK`);
+
+        // 16. Phase-Scoped & Criteria-Scoped Jury Evaluation (Jury 1a Round 1 Criteria 1&2 vs Jury 1b Round 2 Criteria 3,4,5)
+        const scopedJury1a = await api('/auth/register', {
+            method: 'POST',
+            body: JSON.stringify({
+                email: `jury1a_${suffix}@test.com`,
+                password: 'Password123!',
+                full_name: 'Audit Jury 1a',
+                role: 'jury',
+            }),
+        });
+        assert.strictEqual(scopedJury1a.status, 201);
+        createdUserIds.push(scopedJury1a.data.user.id);
+        await api(`/admin/users/${scopedJury1a.data.user.id}/approve`, { method: 'PUT', body: JSON.stringify({ approved: true }) }, adminToken);
+
+        const scopedJury1b = await api('/auth/register', {
+            method: 'POST',
+            body: JSON.stringify({
+                email: `jury1b_${suffix}@test.com`,
+                password: 'Password123!',
+                full_name: 'Audit Jury 1b',
+                role: 'jury',
+            }),
+        });
+        assert.strictEqual(scopedJury1b.status, 201);
+        createdUserIds.push(scopedJury1b.data.user.id);
+        await api(`/admin/users/${scopedJury1b.data.user.id}/approve`, { method: 'PUT', body: JSON.stringify({ approved: true }) }, adminToken);
+
+        const wizardRound1 = wizardRes.data.phases[0];
+        assert.ok(wizardRound1 && round2Phase);
+
+        // Assign Jury 1a ONLY to Phase 1 with Criteria 0,1 and Jury 1b ONLY to Round 2 with Criteria 2,3
+        const assign1a = await api('/team-jury-assignments', {
+            method: 'POST',
+            body: JSON.stringify({
+                hackathon_id: createdHackathonId,
+                jury_user_id: scopedJury1a.data.user.id,
+                team_id: teamId,
+                phase_ids: [wizardRound1.id],
+                criteria_indices: [0, 1],
+            }),
+        }, adminToken);
+        assert.strictEqual(assign1a.status, 200);
+
+        const assign1b = await api('/team-jury-assignments', {
+            method: 'POST',
+            body: JSON.stringify({
+                hackathon_id: createdHackathonId,
+                jury_user_id: scopedJury1b.data.user.id,
+                team_id: teamId,
+                phase_ids: [round2Phase.id],
+                criteria_indices: [2, 3],
+            }),
+        }, adminToken);
+        assert.strictEqual(assign1b.status, 200);
+
+        const teams1a = await api('/my-assigned-teams', {}, scopedJury1a.data.token);
+        assert.strictEqual(teams1a.status, 200);
+        assert.strictEqual(teams1a.data[0].phases.length, 1);
+        assert.strictEqual(teams1a.data[0].phases[0].id, wizardRound1.id);
+        assert.deepStrictEqual(teams1a.data[0].phases[0].allowed_criteria_indices, [0, 1]);
+
+        const teams1b = await api('/my-assigned-teams', {}, scopedJury1b.data.token);
+        assert.strictEqual(teams1b.status, 200);
+        assert.strictEqual(teams1b.data[0].phases.length, 1);
+        assert.strictEqual(teams1b.data[0].phases[0].id, round2Phase.id);
+        assert.deepStrictEqual(teams1b.data[0].phases[0].allowed_criteria_indices, [2, 3]);
+
+        // Cross-phase write attempts must be blocked with 403 & submissions query must only include assigned phases
+        const subs1a = await api(`/submissions?team_id=${teamId}`, {}, scopedJury1a.data.token);
+        assert.strictEqual(subs1a.status, 200);
+        assert.ok(subs1a.data.every((s) => s.phase_id === wizardRound1.id));
+
+        const batchAssign = await api('/team-jury-assignments/batch', {
+            method: 'POST',
+            body: JSON.stringify({
+                hackathon_id: createdHackathonId,
+                assignments: [
+                    {
+                        jury_user_id: scopedJury1a.data.user.id,
+                        team_id: team3Id,
+                        phase_ids: [wizardRound1.id],
+                        criteria_indices: [0, 1],
+                    },
+                ],
+                replace_for_juries: false,
+            }),
+        }, adminToken);
+        assert.strictEqual(batchAssign.status, 200);
+        assert.strictEqual(batchAssign.data.total, 1);
+
+        const crossPhaseFail = await api('/evaluations', {
+            method: 'POST',
+            body: JSON.stringify({ team_id: teamId, phase_id: round2Phase.id, scores_json: {}, total_score: 25 }),
+        }, scopedJury1a.data.token);
+        assert.strictEqual(crossPhaseFail.status, 403);
+        log('16. Phase-Scoped & Criteria-Scoped Jury Isolation + Batch Assignment OK');
+
         log('SUCCESS: All end-to-end backend tests passed!');
     } finally {
         // Clean up temporary test records
         try {
             const adminLogin = await api('/auth/admin-login', {
                 method: 'POST',
-                body: JSON.stringify({ email: 'it@brainovision.in', password: 'Brain@0987654' }),
+                body: JSON.stringify({ email: 'it@brainovision.in', password: 'Admin@0987' }),
             });
             const adminToken = adminLogin.data?.token;
             if (adminToken) {
+                if (createdDistributorId) await api(`/admin/food-distributors/${createdDistributorId}`, { method: 'DELETE' }, adminToken);
                 if (createdOrganizerId) await api(`/admin/organizers/${createdOrganizerId}`, { method: 'DELETE' }, adminToken);
                 if (createdInquiryId) await api(`/admin/college-inquiries/${createdInquiryId}`, { method: 'DELETE' }, adminToken);
                 if (createdHackathonId) await api(`/hackathons/${createdHackathonId}`, { method: 'DELETE' }, adminToken);

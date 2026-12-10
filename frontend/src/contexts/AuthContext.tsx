@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useState, ReactNode } from "react";
 import { fetchApi } from "@/integrations/api";
 
-type AppRole = "admin" | "jury" | "student" | "organizer";
+type AppRole = "admin" | "jury" | "student" | "organizer" | "food_distributor";
 
 interface User {
   id: string;
@@ -10,6 +10,7 @@ interface User {
   full_name: string;
   approved?: number;
   organizer_code?: string;
+  distributor_code?: string;
   phone?: string;
 }
 
@@ -23,6 +24,7 @@ interface AuthContextType {
   signIn: (email: string, password: string) => Promise<{ error: Error | null }>;
   adminSignIn: (email: string, password: string) => Promise<{ error: Error | null }>;
   organizerSignIn: (email: string, organizerCode: string) => Promise<{ error: Error | null }>;
+  foodDistributorSignIn: (email: string, distributorCode: string) => Promise<{ error: Error | null }>;
   signOut: () => Promise<void>;
 }
 
@@ -104,6 +106,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const organizerSignIn = (email: string, organizerCode: string) =>
     signInWithEndpoint("/auth/organizer-login", { email, organizer_code: organizerCode });
 
+  const foodDistributorSignIn = (email: string, distributorCode: string) =>
+    signInWithEndpoint("/auth/food-distributor-login", { email, distributor_code: distributorCode });
+
   const signOut = async () => {
     localStorage.removeItem("access_token");
     setUser(null);
@@ -113,7 +118,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, session, role, roleApproved, loading, signUp, signIn, adminSignIn, organizerSignIn, signOut }}>
+    <AuthContext.Provider value={{ user, session, role, roleApproved, loading, signUp, signIn, adminSignIn, organizerSignIn, foodDistributorSignIn, signOut }}>
       {children}
     </AuthContext.Provider>
   );

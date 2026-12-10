@@ -12,6 +12,7 @@ import {
   Wand2,
   ShieldCheck,
   UserCheck,
+  UtensilsCrossed,
   LogOut,
   User,
 } from "lucide-react";
@@ -43,6 +44,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { NotificationsDropdown } from "./NotificationsDropdown";
+import { MobileBottomNav } from "./MobileBottomNav";
 import logo from "@/assets/logo.png";
 
 const adminNavGroups = [
@@ -60,6 +62,7 @@ const adminNavGroups = [
     label: "Operations",
     items: [
       { title: "Organizers", url: "/admin/organizers", icon: UserCheck },
+      { title: "Food Tokens & QR", url: "/admin/food-tokens", icon: UtensilsCrossed },
       { title: "Users & Jury", url: "/admin/users", icon: Users },
       { title: "Teams & Participants", url: "/admin/teams", icon: Users },
       { title: "Join & College Requests", url: "/admin/join-requests", icon: UserPlus },
@@ -151,11 +154,11 @@ function AdminTopbar() {
   };
 
   return (
-    <header className="h-14 border-b border-primary/20 flex items-center justify-between px-3 sm:px-4 bg-card/40 backdrop-blur-md sticky top-0 z-20 gap-2">
-      <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-        <SidebarTrigger className="text-muted-foreground hover:text-foreground shrink-0" />
-        <span className="inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-0.5 rounded-full text-[11px] sm:text-xs font-medium bg-primary/10 text-primary border border-primary/20 truncate">
-          <ShieldCheck className="h-3.5 w-3.5 shrink-0" /> <span className="truncate">Admin Dashboard</span>
+    <header className="h-14 border-b border-primary/20 flex items-center justify-between px-4 bg-card/40 backdrop-blur-md sticky top-0 z-20">
+      <div className="flex items-center gap-3">
+        <SidebarTrigger className="text-muted-foreground hover:text-foreground" />
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-primary/10 text-primary border border-primary/20">
+          <ShieldCheck className="h-3.5 w-3.5" /> Admin Dashboard
         </span>
       </div>
 
@@ -195,14 +198,15 @@ interface AdminLayoutProps {
 export function AdminLayout({ children }: AdminLayoutProps) {
   return (
     <SidebarProvider>
-      <div className="min-h-screen flex w-full">
+      <div className="min-h-screen flex w-full overflow-x-clip">
         <AdminSidebar />
         <div className="flex-1 flex flex-col min-w-0">
           <AdminTopbar />
-          <main className="flex-1 p-3 sm:p-4 md:p-6 overflow-x-hidden overflow-y-auto">
+          <main className="flex-1 p-3 sm:p-5 lg:p-6 pb-24 md:pb-6">
             {children}
           </main>
         </div>
+        <MobileBottomNav />
       </div>
     </SidebarProvider>
   );

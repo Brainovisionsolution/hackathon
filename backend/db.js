@@ -89,10 +89,33 @@ async function initDatabase() {
     }
 
     const columnMigrations = [
+        ['profiles', 'jury_code', 'VARCHAR(50) NULL'],
+        ['profiles', 'phone', 'VARCHAR(50) NULL'],
+        ['profiles', 'organization', 'VARCHAR(255) NULL'],
+        ['profiles', 'expertise', 'VARCHAR(255) NULL'],
+        ['hackathons', 'food_tokens_enabled', 'TINYINT(1) NOT NULL DEFAULT 0'],
+        ['teams', 'team_code', 'VARCHAR(50) NULL'],
         ['teams', 'checkin_status', "VARCHAR(50) NOT NULL DEFAULT 'pending'"],
+        ['teams', 'registered_count', 'INT NOT NULL DEFAULT 0'],
+        ['teams', 'checked_in_count', 'INT NOT NULL DEFAULT 0'],
         ['teams', 'checked_in_at', 'DATETIME NULL'],
         ['teams', 'checked_in_by', 'VARCHAR(36) NULL'],
         ['teams', 'checkin_notes', 'TEXT NULL'],
+        ['team_members', 'city', 'VARCHAR(120) NULL'],
+        ['team_members', 'address', 'TEXT NULL'],
+        ['team_members', 'state_name', 'VARCHAR(120) NULL'],
+        ['team_members', 'gender', 'VARCHAR(50) NULL'],
+        ['team_members', 'attendance_mode', 'VARCHAR(120) NULL'],
+        ['team_members', 'referred_by', 'VARCHAR(255) NULL'],
+        ['team_members', 'payment_date', 'VARCHAR(100) NULL'],
+        ['team_members', 'checkin_status', "VARCHAR(50) NOT NULL DEFAULT 'pending'"],
+        ['team_members', 'checked_in_at', 'DATETIME NULL'],
+        ['team_members', 'checked_in_by', 'VARCHAR(36) NULL'],
+        ['phases', 'criteria_indices', 'LONGTEXT NULL'],
+        ['jury_assignments', 'phase_ids', 'LONGTEXT NULL'],
+        ['jury_assignments', 'criteria_indices', 'LONGTEXT NULL'],
+        ['team_jury_assignments', 'phase_ids', 'LONGTEXT NULL'],
+        ['team_jury_assignments', 'criteria_indices', 'LONGTEXT NULL'],
     ];
 
     for (const [table, column, definition] of columnMigrations) {

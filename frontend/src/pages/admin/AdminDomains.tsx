@@ -93,7 +93,7 @@ export default function AdminDomains() {
   return (
     <DashboardLayout>
       <div className="space-y-6">
-        <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="flex flex-wrap items-center justify-between gap-3">
+        <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="flex items-center justify-between">
           <div>
             <h1 className="text-2xl font-bold">Domains</h1>
             <p className="text-muted-foreground text-sm">Manage hackathon domains.</p>
@@ -147,7 +147,7 @@ export default function AdminDomains() {
             {domains.map((domain, i) => (
               <motion.div key={domain.id} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.05 }}>
                 <Card className="glass-card-hover">
-                  <CardContent className="p-4 sm:p-6 flex items-center justify-between gap-3">
+                  <CardContent className="p-6 flex items-center justify-between">
                     <div>
                       <h3 className="font-semibold">{domain.name}</h3>
                       <p className="text-xs text-muted-foreground mt-1">{domain.description || "No description"}</p>
@@ -185,17 +185,17 @@ export default function AdminDomains() {
             
             <div className="space-y-3">
               {criteria.map((c, idx) => (
-                <div key={idx} className="flex flex-col sm:flex-row gap-2 sm:items-start p-2.5 sm:p-0 rounded-lg bg-background/30 sm:bg-transparent">
+                <div key={idx} className="flex gap-2 items-start">
                   <div className="flex-1 space-y-1">
                     <Label className="text-xs">Criterion Name</Label>
                     <Input value={c.name} onChange={(e) => updateCriterion(idx, 'name', e.target.value)} placeholder="e.g. Innovation" className="bg-background/50 h-8 text-sm" />
                   </div>
-                  <div className="flex items-end gap-2">
-                    <div className="w-24 space-y-1">
-                      <Label className="text-xs">Max Score</Label>
-                      <Input type="number" value={c.max_score} onChange={(e) => updateCriterion(idx, 'max_score', parseInt(e.target.value))} className="bg-background/50 h-8 text-sm" />
-                    </div>
-                    <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive shrink-0" onClick={() => removeCriterion(idx)}>
+                  <div className="w-24 space-y-1">
+                    <Label className="text-xs">Max Score</Label>
+                    <Input type="number" value={c.max_score} onChange={(e) => updateCriterion(idx, 'max_score', parseInt(e.target.value))} className="bg-background/50 h-8 text-sm" />
+                  </div>
+                  <div className="pt-5">
+                    <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => removeCriterion(idx)}>
                       <X className="h-4 w-4" />
                     </Button>
                   </div>

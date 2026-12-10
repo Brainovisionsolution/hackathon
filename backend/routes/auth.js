@@ -49,24 +49,57 @@ router.post('/register', async (req, res) => {
     }
 });
 
-async function verifyUserCredentials(email, password) {
-    const user = await db.getOne(
-        'SELECT u.*, r.role as role, r.approved, p.full_name FROM users u LEFT JOIN user_roles r ON u.id = r.user_id LEFT JOIN profiles p ON u.id = p.user_id WHERE LOWER(u.email) = LOWER(?)',
-        [String(email || '').trim()]
+async function verifyUserCredentials(emailOrCode, password) {
+    const clean = String(emailOrCode || '').trim();
+    if (!clean) return { status: 400, error: 'Email or ID is required' };
+
+    const candidates = await db.query(
+        `SELECT DISTINCT u.*, r.role as role, r.approved, p.full_name, p.jury_code, p.organization, p.expertise,
+                COALESCE(tm_team.team_code, owner_team.team_code) AS team_code,
+                CASE
+                    WHEN LOWER(u.email) = LOWER(?) THEN 0
+                    WHEN p.jury_code IS NOT NULL AND p.jury_code != '' AND LOWER(p.jury_code) = LOWER(?) THEN 1
+                    WHEN tm.is_leader = 1 THEN 2
+                    ELSE 3
+                END AS match_priority
+         FROM users u
+         LEFT JOIN user_roles r ON u.id = r.user_id
+         LEFT JOIN profiles p ON u.id = p.user_id
+         LEFT JOIN team_members tm ON u.id = tm.user_id
+         LEFT JOIN teams tm_team ON tm.team_id = tm_team.id
+         LEFT JOIN teams owner_team ON owner_team.created_by = u.id
+         WHERE LOWER(u.email) = LOWER(?)
+            OR (p.jury_code IS NOT NULL AND p.jury_code != '' AND LOWER(p.jury_code) = LOWER(?))
+            OR (tm_team.team_code IS NOT NULL AND tm_team.team_code != '' AND LOWER(tm_team.team_code) = LOWER(?))
+            OR (owner_team.team_code IS NOT NULL AND owner_team.team_code != '' AND LOWER(owner_team.team_code) = LOWER(?))
+         ORDER BY match_priority ASC, COALESCE(tm_team.created_at, owner_team.created_at, u.created_at) DESC`,
+        [clean, clean, clean, clean, clean, clean]
     );
-    if (!user) return { status: 404, error: 'User not found' };
+    if (!candidates || candidates.length === 0) return { status: 404, error: 'User not found' };
 
-    const validPassword = await bcrypt.compare(password || '', user.password_hash);
-    if (!validPassword) return { status: 401, error: 'Invalid credentials' };
+    for (const candidate of candidates) {
+        const validPassword = await bcrypt.compare(password || '', candidate.password_hash);
+        if (validPassword) {
+            return { user: candidate };
+        }
+    }
 
-    return { user };
+    return { status: 401, error: 'Invalid credentials' };
 }
 
 function issueAuthResponse(user) {
     const token = jwt.sign({ id: user.id, email: user.email, role: user.role }, JWT_SECRET, { expiresIn: '7d' });
     return {
         token,
-        user: { id: user.id, email: user.email, role: user.role, full_name: user.full_name, approved: user.approved }
+        user: {
+            id: user.id,
+            email: user.email,
+            role: user.role,
+            full_name: user.full_name,
+            jury_code: user.jury_code || null,
+            team_code: user.team_code || null,
+            approved: user.approved
+        }
     };
 }
 
@@ -77,7 +110,7 @@ router.post('/login', async (req, res) => {
         const result = await verifyUserCredentials(email, password);
         if (result.error) return res.status(result.status).json({ error: result.error });
 
-        if (result.user.role === 'admin' || result.user.role === 'organizer') {
+        if (result.user.role === 'admin' || result.user.role === 'organizer' || result.user.role === 'food_distributor') {
             return res.status(401).json({ error: 'Invalid credentials' });
         }
 
@@ -150,45 +183,45 @@ router.post('/admin-login', async (req, res) => {
     }
 });
 
-// Dedicated organizer login (email + 6-char organizer code, e.g. MS0001)
-router.post('/organizer-login', async (req, res) => {
-    const { email, organizer_code } = req.body;
+// Dedicated food distributor login (email + 6-char distributor code, e.g. FD0001)
+router.post('/food-distributor-login', async (req, res) => {
+    const { email, distributor_code } = req.body;
     try {
         const normalizedEmail = String(email || '').trim().toLowerCase();
-        const normalizedCode = String(organizer_code || '').trim().toUpperCase();
+        const normalizedCode = String(distributor_code || '').trim().toUpperCase();
         if (!normalizedEmail || !normalizedCode) {
-            return res.status(400).json({ error: 'Email and organizer code are required.' });
+            return res.status(400).json({ error: 'Email and distributor code are required.' });
         }
 
-        const org = await db.getOne(
-            `SELECT o.*, r.role, r.approved, p.full_name
-             FROM organizers o
-             JOIN users u ON o.user_id = u.id
+        const dist = await db.getOne(
+            `SELECT fd.*, r.role, r.approved, p.full_name
+             FROM food_distributors fd
+             JOIN users u ON fd.user_id = u.id
              LEFT JOIN user_roles r ON u.id = r.user_id
              LEFT JOIN profiles p ON u.id = p.user_id
-             WHERE LOWER(o.email) = LOWER(?) AND UPPER(o.organizer_code) = UPPER(?)`,
+             WHERE LOWER(fd.email) = LOWER(?) AND UPPER(fd.distributor_code) = UPPER(?)`,
             [normalizedEmail, normalizedCode]
         );
 
-        if (!org || !org.is_active || org.role !== 'organizer' || !org.approved) {
-            return res.status(401).json({ error: 'Invalid organizer email or code.' });
+        if (!dist || !dist.is_active || dist.role !== 'food_distributor' || !dist.approved) {
+            return res.status(401).json({ error: 'Invalid food distributor email or code.' });
         }
 
         const token = jwt.sign(
-            { id: org.user_id, email: org.email, role: 'organizer', organizer_code: org.organizer_code },
+            { id: dist.user_id, email: dist.email, role: 'food_distributor', distributor_code: dist.distributor_code },
             JWT_SECRET,
             { expiresIn: '7d' }
         );
         res.json({
             token,
             user: {
-                id: org.user_id,
-                email: org.email,
-                role: 'organizer',
-                full_name: org.full_name || org.name,
-                organizer_code: org.organizer_code,
-                phone: org.phone,
-                approved: org.approved
+                id: dist.user_id,
+                email: dist.email,
+                role: 'food_distributor',
+                full_name: dist.full_name || dist.name,
+                distributor_code: dist.distributor_code,
+                phone: dist.phone,
+                approved: dist.approved
             }
         });
     } catch (error) {
@@ -206,11 +239,21 @@ router.get('/me', async (req, res) => {
         if (err) return res.sendStatus(403);
         try {
             const user = await db.getOne(
-                `SELECT u.id, u.email, r.role, r.approved, p.full_name, o.organizer_code, o.phone
+                `SELECT u.id, u.email, r.role, r.approved, p.full_name, p.jury_code, p.organization, p.expertise,
+                        o.organizer_code, fd.distributor_code, COALESCE(o.phone, fd.phone, p.phone) as phone,
+                        (
+                            SELECT t.team_code
+                            FROM team_members tm
+                            JOIN teams t ON tm.team_id = t.id
+                            WHERE tm.user_id = u.id AND t.team_code IS NOT NULL AND t.team_code != ''
+                            ORDER BY tm.is_leader DESC, tm.joined_at DESC
+                            LIMIT 1
+                        ) AS team_code
                  FROM users u
                  LEFT JOIN user_roles r ON u.id = r.user_id
                  LEFT JOIN profiles p ON u.id = p.user_id
                  LEFT JOIN organizers o ON u.id = o.user_id
+                 LEFT JOIN food_distributors fd ON u.id = fd.user_id
                  WHERE u.id = ?`,
                 [decoded.id]
             );

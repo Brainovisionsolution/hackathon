@@ -50,7 +50,7 @@ export default function AdminLogin() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background p-4 relative overflow-hidden">
+    <div className="min-h-screen flex items-center justify-center bg-background p-4 relative overflow-x-clip">
       <div className="absolute inset-0 bg-gradient-to-br from-primary/5 via-background to-neon-blue/5 pointer-events-none" />
       <motion.div
         initial={{ opacity: 0, y: 18 }}
@@ -106,6 +106,26 @@ export default function AdminLogin() {
                 <Lock className="h-4 w-4" />
                 {submitting ? "Verifying..." : "Sign In to Admin Dashboard"}
               </Button>
+
+              <div className="p-3 rounded-xl bg-primary/5 border border-primary/20 text-xs space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold text-primary">Sample Admin Credentials</span>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-6 px-2 text-[11px] rounded-lg"
+                    onClick={() => {
+                      setEmail("it@brainovision.in");
+                      setPassword("Admin@0987");
+                    }}
+                  >
+                    Fill Credentials
+                  </Button>
+                </div>
+                <p className="text-muted-foreground font-mono">Email: it@brainovision.in</p>
+                <p className="text-muted-foreground font-mono">Password: Admin@0987</p>
+              </div>
             </form>
           </CardContent>
         </Card>

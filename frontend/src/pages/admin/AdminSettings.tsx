@@ -31,6 +31,7 @@ export default function AdminSettings() {
   const [resultsLocked, setResultsLocked] = useState(false);
   const [feedbackVisible, setFeedbackVisible] = useState(true);
   const [phaseScoresVisible, setPhaseScoresVisible] = useState(false);
+  const [foodTokensEnabled, setFoodTokensEnabled] = useState(false);
   const [communicationLabel, setCommunicationLabel] = useState("Join Hackathon Discord");
   const [communicationUrl, setCommunicationUrl] = useState("");
   const [resources, setResources] = useState<ResourceItem[]>([]);
@@ -44,6 +45,7 @@ export default function AdminSettings() {
       setResultsLocked(Boolean(hackathon.results_locked ?? false));
       setFeedbackVisible(Boolean((hackathon as any).feedback_visible ?? true));
       setPhaseScoresVisible(Boolean((hackathon as any).phase_scores_visible ?? false));
+      setFoodTokensEnabled(Boolean((hackathon as any).food_tokens_enabled ?? false));
       setCommunicationLabel((hackathon as any).communication_label || "Join Hackathon Discord");
       setCommunicationUrl((hackathon as any).communication_url || "");
       try {
@@ -88,6 +90,7 @@ export default function AdminSettings() {
         results_locked: resultsLocked,
         feedback_visible: feedbackVisible,
         phase_scores_visible: phaseScoresVisible,
+        food_tokens_enabled: foodTokensEnabled,
         communication_label: communicationLabel.trim() || "Join Hackathon Discord",
         communication_url: communicationUrl.trim() || null,
         resources_json: JSON.stringify(resources.filter((r) => r.title.trim() && r.url.trim())),
@@ -108,7 +111,7 @@ export default function AdminSettings() {
 
         {hackathons && hackathons.length > 1 && (
           <Select value={selectedId || hackathons[0]?.id} onValueChange={setSelectedId}>
-            <SelectTrigger className="w-64 bg-background/50 border-border/50 rounded-xl">
+            <SelectTrigger className="w-full sm:w-64 bg-background/50 border-border/50 rounded-xl">
               <SelectValue />
             </SelectTrigger>
             <SelectContent className="glass-card">
@@ -175,6 +178,13 @@ export default function AdminSettings() {
                     <p className="text-xs text-muted-foreground">Display per-phase score breakdown on leaderboard</p>
                   </div>
                   <Switch checked={phaseScoresVisible} onCheckedChange={setPhaseScoresVisible} />
+                </div>
+                <div className="flex items-center justify-between">
+                  <div>
+                    <Label>Enable Food Token & QR System</Label>
+                    <p className="text-xs text-muted-foreground">Generate meal QR tokens for checked-in participants</p>
+                  </div>
+                  <Switch checked={foodTokensEnabled} onCheckedChange={setFoodTokensEnabled} />
                 </div>
               </CardContent>
             </Card>

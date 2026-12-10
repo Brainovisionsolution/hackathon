@@ -68,9 +68,15 @@
     @apply border-border;
   }
 
+  html {
+    height: auto;
+  }
+
   body {
     @apply bg-background text-foreground font-sans antialiased;
     font-family: 'Inter', system-ui, sans-serif;
+    overflow-x: clip;
+    -webkit-tap-highlight-color: transparent;
   }
 }
 
@@ -130,5 +136,9 @@
 
   .status-completed {
     @apply bg-success/20 text-success border border-success/30;
+  }
+
+  .pb-safe {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
   }
 }

@@ -20,6 +20,8 @@ export default function RoleRedirect() {
       return <Navigate to="/admin" replace />;
     case "organizer":
       return <Navigate to="/organizer" replace />;
+    case "food_distributor":
+      return <Navigate to="/food-distributor" replace />;
     case "jury":
       return <Navigate to="/jury" replace />;
     case "student":

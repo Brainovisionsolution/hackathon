@@ -10,8 +10,11 @@ import {
   
   Zap,
   UserPlus,
+  UserCheck,
   Upload,
   Wand2,
+  UtensilsCrossed,
+  QrCode,
 } from "lucide-react";
 import { NavLink } from "@/components/NavLink";
 import {
@@ -48,6 +51,10 @@ const organizerLinks = [
   { title: "Team Check-In", url: "/organizer", icon: ClipboardCheck },
 ];
 
+const foodDistributorLinks = [
+  { title: "Food QR Scanner", url: "/food-distributor", icon: QrCode },
+];
+
 const adminLinks = [
   { title: "Dashboard", url: "/admin", icon: LayoutDashboard },
   { title: "Hackathons", url: "/admin/hackathons", icon: Zap },
@@ -55,6 +62,8 @@ const adminLinks = [
   { title: "Domains", url: "/admin/domains", icon: FolderKanban },
   { title: "Phases", url: "/admin/phases", icon: Timer },
   { title: "Users", url: "/admin/users", icon: Users },
+  { title: "Organizers", url: "/admin/organizers", icon: UserCheck },
+  { title: "Food Tokens & QR", url: "/admin/food-tokens", icon: UtensilsCrossed },
   { title: "Teams & Participants", url: "/admin/teams", icon: Users },
   { title: "Join Requests", url: "/admin/join-requests", icon: UserPlus },
   { title: "Bulk Upload", url: "/admin/bulk-upload", icon: Upload },
@@ -73,6 +82,8 @@ export function AppSidebar() {
       ? adminLinks
       : role === "organizer"
       ? organizerLinks
+      : role === "food_distributor"
+      ? foodDistributorLinks
       : role === "jury"
       ? juryLinks
       : studentLinks;
@@ -107,7 +118,7 @@ export function AppSidebar() {
                   <SidebarMenuButton asChild>
                     <NavLink
                       to={item.url}
-                      end={item.url === "/student" || item.url === "/jury" || item.url === "/admin" || item.url === "/organizer"}
+                      end={item.url === "/student" || item.url === "/jury" || item.url === "/admin" || item.url === "/organizer" || item.url === "/food-distributor"}
                       className="hover:bg-accent/60 transition-colors rounded-xl"
                       activeClassName="bg-primary/15 text-primary font-medium border border-primary/20"
                     >

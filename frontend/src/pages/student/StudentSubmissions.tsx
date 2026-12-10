@@ -204,7 +204,7 @@ export default function StudentSubmissions() {
           <h1 className="text-2xl font-bold">Submission Form</h1>
           <p className="text-muted-foreground text-sm">Submit your project for a phase.</p>
           {hasMultipleHackathons && (
-            <div className="mt-2 w-64">
+            <div className="mt-2 w-full sm:w-64">
               <Select value={selectedHackathonId || ""} onValueChange={setSelectedHackathonId}>
                 <SelectTrigger className="bg-background/50 border-border/50 rounded-xl">
                   <SelectValue placeholder="Select hackathon" />

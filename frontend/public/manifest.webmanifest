@@ -1,0 +1,59 @@
+{
+  "id": "/",
+  "name": "BrainO HackVerse — Hackathon Management & Food Pass",
+  "short_name": "HackVerse",
+  "description": "National & Campus Hackathon Management Platform with Live Timer, Organizer Check-In, Jury Evaluation, and QR Food Pass.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "categories": ["education", "productivity", "events"],
+  "icons": [
+    {
+      "src": "/icons/icon-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Student Hub & Food QR",
+      "short_name": "Student",
+      "url": "/student",
+      "icons": [{ "src": "/icons/icon-192x192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Organizer Check-In",
+      "short_name": "Check-In",
+      "url": "/organizer",
+      "icons": [{ "src": "/icons/icon-192x192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Food QR Scanner",
+      "short_name": "Food Scan",
+      "url": "/food-distributor",
+      "icons": [{ "src": "/icons/icon-192x192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Live Timer",
+      "short_name": "Timer",
+      "url": "/timer",
+      "icons": [{ "src": "/icons/icon-192x192.png", "sizes": "192x192" }]
+    }
+  ]
+}

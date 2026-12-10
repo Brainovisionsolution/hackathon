@@ -289,7 +289,7 @@ export default function LandingPage() {
   const visibleHackathons = hackathons.filter((h) => (filter === "active" ? Boolean(h.is_active) : true));
 
   return (
-    <div className="min-h-screen bg-background text-foreground relative overflow-x-hidden">
+    <div className="min-h-screen bg-background text-foreground relative overflow-x-clip">
       {/* Background Glow */}
       <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
         <div className="absolute -top-32 left-1/4 w-[520px] h-[520px] bg-primary/15 rounded-full blur-[120px]" />
