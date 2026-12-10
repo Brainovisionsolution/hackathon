@@ -1,0 +1,119 @@
+const mysql = require('mysql2/promise');
+const fs = require('fs');
+const path = require('path');
+
+require('dotenv').config({ path: path.join(__dirname, '.env') });
+
+const DB_HOST = process.env.DB_HOST || 'localhost';
+const DB_PORT = Number(process.env.DB_PORT || 3306);
+const DB_USER = process.env.DB_USER || 'root';
+const DB_PASSWORD = process.env.DB_PASSWORD || 'MySQL@2026New';
+const DB_NAME = process.env.DB_NAME || 'brainohack_db';
+
+const schemaPath = path.resolve(__dirname, 'schema.sql');
+
+const pool = mysql.createPool({
+    host: DB_HOST,
+    port: DB_PORT,
+    user: DB_USER,
+    password: DB_PASSWORD,
+    database: DB_NAME,
+    waitForConnections: true,
+    connectionLimit: 10,
+    decimalNumbers: true,
+});
+
+function sanitizeParams(params = []) {
+    return params.map((p) => (p === undefined ? null : p));
+}
+
+function toMySqlDateTime(val) {
+    if (val === null || val === undefined || val === '') return null;
+    const d = val instanceof Date ? val : new Date(val);
+    if (isNaN(d.getTime())) return null;
+    const pad = (n) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+}
+
+async function initDatabase() {
+    const bootstrapConn = await mysql.createConnection({
+        host: DB_HOST,
+        port: DB_PORT,
+        user: DB_USER,
+        password: DB_PASSWORD,
+    });
+    try {
+        await bootstrapConn.query(
+            `CREATE DATABASE IF NOT EXISTS \`${DB_NAME}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`
+        );
+    } finally {
+        await bootstrapConn.end();
+    }
+
+    const schemaSql = fs.readFileSync(schemaPath, 'utf8');
+    const statements = schemaSql
+        .split(/;\s*(?:\r?\n|$)/)
+        .map((s) =>
+            s
+                .split(/\r?\n/)
+                .filter((line) => !line.trim().startsWith('--'))
+                .join('\n')
+                .trim()
+        )
+        .filter((s) => s.length > 0);
+
+    for (const stmt of statements) {
+        await pool.query(stmt);
+    }
+
+    const columnMigrations = [
+        ['teams', 'checkin_status', "VARCHAR(50) NOT NULL DEFAULT 'pending'"],
+        ['teams', 'checked_in_at', 'DATETIME NULL'],
+        ['teams', 'checked_in_by', 'VARCHAR(36) NULL'],
+        ['teams', 'checkin_notes', 'TEXT NULL'],
+    ];
+
+    for (const [table, column, definition] of columnMigrations) {
+        const [cols] = await pool.query(
+            `SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? AND COLUMN_NAME = ?`,
+            [DB_NAME, table, column]
+        );
+        if (cols.length === 0) {
+            await pool.query(`ALTER TABLE \`${table}\` ADD COLUMN \`${column}\` ${definition}`);
+        }
+    }
+
+    console.log(`Connected to MySQL database "${DB_NAME}" and verified schema.`);
+}
+
+const initPromise = initDatabase().catch((err) => {
+    console.error('Error initializing MySQL database:', err.message);
+    throw err;
+});
+
+async function query(sql, params = []) {
+    await initPromise;
+    const [rows] = await pool.query(sql, sanitizeParams(params));
+    return rows;
+}
+
+async function execute(sql, params = []) {
+    await initPromise;
+    const [result] = await pool.execute(sql, sanitizeParams(params));
+    return result;
+}
+
+async function getOne(sql, params = []) {
+    await initPromise;
+    const [rows] = await pool.query(sql, sanitizeParams(params));
+    return rows[0] || null;
+}
+
+module.exports = {
+    pool,
+    initPromise,
+    query,
+    execute,
+    getOne,
+    toMySqlDateTime,
+};
