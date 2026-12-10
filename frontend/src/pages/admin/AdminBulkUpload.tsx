@@ -127,7 +127,7 @@ export default function AdminBulkUpload() {
   return (
     <DashboardLayout>
       <div className="space-y-6">
-        <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="flex items-center justify-between">
+        <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h1 className="text-2xl font-bold">Participants</h1>
             <p className="text-muted-foreground text-sm">Bulk upload or reassign participants between hackathons.</p>
@@ -138,7 +138,7 @@ export default function AdminBulkUpload() {
         </motion.div>
 
         <Tabs defaultValue="upload">
-          <TabsList>
+          <TabsList className="w-full sm:w-auto grid grid-cols-2 sm:inline-flex h-auto">
             <TabsTrigger value="upload">Bulk Upload</TabsTrigger>
             <TabsTrigger value="reassign">Reassign Participants</TabsTrigger>
           </TabsList>
@@ -146,7 +146,7 @@ export default function AdminBulkUpload() {
           <TabsContent value="upload">
             <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 }}>
               <Card className="glass-card">
-                <CardContent className="space-y-4 p-6">
+                <CardContent className="space-y-4 p-4 sm:p-6">
                   <div className="space-y-2">
                     <Label>Hackathon</Label>
                     <Select value={hackathonId} onValueChange={setHackathonId}>

@@ -225,7 +225,7 @@ export default function AdminUsers() {
         ) : (
           <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}>
             <Card className="glass-card">
-              <CardHeader className="flex flex-row items-center justify-between">
+              <CardHeader className="flex flex-wrap flex-row items-center justify-between gap-2">
                 <CardTitle className="text-lg flex items-center gap-2">
                   <ShieldCheck className="h-5 w-5 text-primary" />
                   Users List ({filteredUsers.length})
@@ -237,7 +237,72 @@ export default function AdminUsers() {
                 )}
               </CardHeader>
               <CardContent>
-                <div className="rounded-xl overflow-hidden border border-border/50">
+                <div className="md:hidden space-y-3">
+                  {filteredUsers.length === 0 ? (
+                    <p className="text-center py-8 text-sm text-muted-foreground">No users found in this filter.</p>
+                  ) : (
+                    filteredUsers.map((u: any) => {
+                      const isJury = u.role === "jury";
+                      const isApproved = Boolean(u.approved);
+                      return (
+                        <div key={u.id} className="p-3.5 rounded-xl bg-background/40 border border-border/50 space-y-2.5">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <p className="font-semibold text-sm truncate">{u.full_name || "N/A"}</p>
+                              <p className="text-xs text-muted-foreground break-all">{u.email}</p>
+                            </div>
+                            <Badge variant="outline" className={
+                              u.role === "admin"
+                                ? "border-purple-500/40 text-purple-400 bg-purple-500/10"
+                                : u.role === "jury"
+                                  ? "border-cyan-500/40 text-cyan-400 bg-cyan-500/10"
+                                  : "border-slate-500/40 text-slate-400"
+                            }>
+                              {u.role}
+                            </Badge>
+                          </div>
+                          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                            <div>
+                              {isJury ? (
+                                isApproved ? (
+                                  <Badge className="bg-emerald-500/15 text-emerald-400 border border-emerald-500/40 gap-1 text-[11px]">
+                                    <CheckCircle2 className="h-3 w-3" /> Approved
+                                  </Badge>
+                                ) : (
+                                  <Badge className="bg-amber-500/15 text-amber-400 border border-amber-500/40 gap-1 text-[11px]">
+                                    <Clock className="h-3 w-3" /> Pending
+                                  </Badge>
+                                )
+                              ) : (
+                                <Badge variant="outline" className="text-[11px] border-border text-muted-foreground">Active</Badge>
+                              )}
+                            </div>
+                            <div className="flex items-center gap-1">
+                              {isJury && !isApproved && (
+                                <Button size="sm" onClick={() => handleApprove(u.id, u.full_name)} className="h-7 px-2.5 text-xs bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg gap-1">
+                                  <CheckCircle2 className="h-3 w-3" /> Approve
+                                </Button>
+                              )}
+                              {isJury && isApproved && (
+                                <Button variant="ghost" size="sm" onClick={() => handleRevoke(u.id, u.full_name)} className="h-7 px-2 text-xs text-amber-400">
+                                  Revoke
+                                </Button>
+                              )}
+                              <Button variant="ghost" size="icon" onClick={() => openEdit(u)} className="h-8 w-8 text-muted-foreground hover:text-primary">
+                                <Edit2 className="h-4 w-4" />
+                              </Button>
+                              <Button variant="ghost" size="icon" onClick={() => handleDelete(u.id)} className="h-8 w-8 text-destructive hover:bg-destructive/10">
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+
+                <div className="hidden md:block rounded-xl overflow-x-auto border border-border/50">
                   <Table>
                     <TableHeader>
                       <TableRow className="bg-muted/50">

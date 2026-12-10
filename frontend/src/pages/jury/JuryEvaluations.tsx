@@ -284,15 +284,15 @@ function TeamCard({ team }: { team: any }) {
       {/* Header */}
       <button
         onClick={() => setExpanded(e => !e)}
-        className="w-full flex items-center justify-between p-4 hover:bg-background/20 transition-colors"
+        className="w-full flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 p-3 sm:p-4 hover:bg-background/20 transition-colors"
       >
-        <div className="flex items-center gap-3 text-left">
+        <div className="flex items-center gap-3 text-left min-w-0">
           <div className="h-9 w-9 rounded-full bg-gradient-to-br from-primary/30 to-neon-blue/30 flex items-center justify-center shrink-0">
             <span className="text-sm font-bold text-primary">{team.team_name?.charAt(0)}</span>
           </div>
-          <div>
-            <p className="font-semibold text-sm">{team.team_name}</p>
-            <p className="text-xs text-muted-foreground">{team.domain_name || "No domain"} • {team.hackathon_name}</p>
+          <div className="min-w-0">
+            <p className="font-semibold text-sm truncate">{team.team_name}</p>
+            <p className="text-xs text-muted-foreground truncate">{team.domain_name || "No domain"} • {team.hackathon_name}</p>
           </div>
         </div>
         <div className="flex items-center gap-2 shrink-0">

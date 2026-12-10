@@ -134,9 +134,9 @@ export default function AdminJoinRequests() {
         </motion.div>
 
         <Tabs defaultValue="students" className="space-y-4">
-          <TabsList>
-            <TabsTrigger value="students">Student Join Requests ({pendingRequests.length} pending)</TabsTrigger>
-            <TabsTrigger value="colleges">College Hosting Requests ({pendingInquiriesCount} pending)</TabsTrigger>
+          <TabsList className="w-full sm:w-auto grid grid-cols-2 sm:inline-flex h-auto">
+            <TabsTrigger value="students" className="text-xs sm:text-sm py-2">Student Requests ({pendingRequests.length})</TabsTrigger>
+            <TabsTrigger value="colleges" className="text-xs sm:text-sm py-2">College Requests ({pendingInquiriesCount})</TabsTrigger>
           </TabsList>
 
           <TabsContent value="students" className="space-y-4">
@@ -146,7 +146,7 @@ export default function AdminJoinRequests() {
           <div className="flex items-center gap-2">
             <Filter className="h-4 w-4 text-muted-foreground" />
             <Select value={hackathonFilter} onValueChange={setHackathonFilter}>
-              <SelectTrigger className="w-[200px] bg-background/50 border-border/50">
+              <SelectTrigger className="w-full sm:w-[200px] bg-background/50 border-border/50">
                 <SelectValue placeholder="All Hackathons" />
               </SelectTrigger>
               <SelectContent className="glass-card">
@@ -195,7 +195,7 @@ export default function AdminJoinRequests() {
             {requests.map((req: any, i: number) => (
               <motion.div key={req.id} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.03 }}>
                 <Card className="glass-card-hover">
-                  <CardContent className="flex items-center justify-between p-5">
+                  <CardContent className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 sm:p-5">
                     <div className="flex items-center gap-4">
                       {req.status === "pending" && (
                         <Checkbox

@@ -34,7 +34,7 @@ export default function Leaderboard() {
           </div>
           {hackathons && hackathons.length > 1 && (
             <Select value={hackathonId} onValueChange={setSelectedHackathon}>
-              <SelectTrigger className="w-48 bg-background/50 border-border/50 rounded-xl">
+              <SelectTrigger className="w-full sm:w-48 bg-background/50 border-border/50 rounded-xl">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent className="glass-card">
@@ -82,12 +82,12 @@ export default function Leaderboard() {
                           } ${showPhaseBreakdown ? "cursor-pointer" : ""}`}
                           onClick={() => showPhaseBreakdown && setExpandedTeam(isExpanded ? null : team.id)}
                         >
-                          <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-4">
-                              <span className="text-2xl w-10 text-center">{i < 3 ? medals[i] : `#${i + 1}`}</span>
-                              <div>
-                                <p className="font-semibold">{team.name}</p>
-                                <p className="text-xs text-muted-foreground">{team.domains?.name || "No domain"}</p>
+                          <div className="flex items-center justify-between gap-3">
+                            <div className="flex items-center gap-3 sm:gap-4 min-w-0">
+                              <span className="text-xl sm:text-2xl w-8 sm:w-10 text-center shrink-0">{i < 3 ? medals[i] : `#${i + 1}`}</span>
+                              <div className="min-w-0">
+                                <p className="font-semibold truncate">{team.name}</p>
+                                <p className="text-xs text-muted-foreground truncate">{team.domains?.name || "No domain"}</p>
                               </div>
                             </div>
                             <div className="flex items-center gap-2">

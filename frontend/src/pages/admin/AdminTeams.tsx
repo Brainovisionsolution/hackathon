@@ -242,117 +242,198 @@ export default function AdminTeams() {
               ) : !teams || teams.length === 0 ? (
                 <p className="text-sm text-muted-foreground text-center py-8">No teams found.</p>
               ) : (
-                <div className="rounded-xl overflow-hidden border border-border/50">
-                  <Table>
-                    <TableHeader>
-                      <TableRow className="bg-muted/50">
-                        <TableHead>Hackathon</TableHead>
-                        <TableHead>Team Name</TableHead>
-                        <TableHead>Domain</TableHead>
-                        <TableHead>Check-In Status</TableHead>
-                        <TableHead>Members</TableHead>
-                        <TableHead className="w-[100px]">Actions</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {teams.map((team: any) => {
-                        const isExpanded = expandedTeamId === team.id;
-                        const isCheckedIn = team.checkin_status === "checked_in";
-                        return (
-                          <React.Fragment key={team.id}>
-                            <TableRow className="hover:bg-muted/30 cursor-pointer" onClick={() => setExpandedTeamId(isExpanded ? null : team.id)}>
-                              <TableCell className="font-medium">{team.hackathons?.name || "Unknown"}</TableCell>
-                              <TableCell>{team.name}</TableCell>
-                              <TableCell>
-                                <Badge variant="outline">{team.domains?.name || "Unassigned"}</Badge>
-                              </TableCell>
-                              <TableCell>
-                                {isCheckedIn ? (
-                                  <Badge className="bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 gap-1">
-                                    <CheckCircle2 className="h-3 w-3" /> Check-In Completed
-                                  </Badge>
-                                ) : (
-                                  <Badge variant="outline" className="text-amber-400 border-amber-500/30 bg-amber-500/10 gap-1">
-                                    <Clock className="h-3 w-3" /> Pending
-                                  </Badge>
-                                )}
-                              </TableCell>
-                              <TableCell>
-                                <div className="flex items-center gap-2">
-                                  {team.members?.length || 0}
-                                  {isExpanded ? <ChevronUp className="h-4 w-4 text-muted-foreground" /> : <ChevronDown className="h-4 w-4 text-muted-foreground" />}
-                                </div>
-                              </TableCell>
-                              <TableCell>
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-8 w-8 text-destructive hover:bg-destructive/10"
-                                  onClick={(e) => { e.stopPropagation(); handleDeleteTeam(team.id); }}
-                                >
-                                  <Trash2 className="h-4 w-4" />
-                                </Button>
-                              </TableCell>
-                            </TableRow>
-                            <AnimatePresence>
-                              {isExpanded && (
-                                <TableRow>
-                                  <TableCell colSpan={6} className="p-0 border-b-0">
-                                    <motion.div
-                                      initial={{ height: 0, opacity: 0 }}
-                                      animate={{ height: "auto", opacity: 1 }}
-                                      exit={{ height: 0, opacity: 0 }}
-                                      className="overflow-hidden bg-muted/20"
-                                    >
-                                      <div className="p-4 space-y-3">
-                                        <div className="flex flex-wrap items-center justify-between gap-2">
-                                          <h4 className="text-sm font-semibold text-primary">Team Members ({team.members?.length})</h4>
-                                          {isCheckedIn && (
-                                            <p className="text-xs text-emerald-400">
-                                              Checked in {team.checked_in_at ? `on ${new Date(team.checked_in_at).toLocaleString()}` : ""}
-                                              {team.checked_in_by_name ? ` by ${team.checked_in_by_name}${team.checked_in_by_code ? ` (${team.checked_in_by_code})` : ""}` : ""}
-                                            </p>
-                                          )}
-                                        </div>
-                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                                          {team.members?.map((member: any) => (
-                                            <div key={member.id} className="p-3 rounded-lg bg-background border border-border/50 flex justify-between items-start">
-                                              <div>
-                                                <p className="font-medium text-sm flex items-center gap-2">
-                                                  {member.profiles?.full_name}
-                                                  {member.is_leader && <Badge className="text-[10px] h-4 px-1">Leader</Badge>}
-                                                </p>
-                                                <p className="text-xs text-muted-foreground mt-1">Email: {member.email || "N/A"}</p>
-                                                <p className="text-xs text-muted-foreground">Phone: {member.country_code} {member.phone || "N/A"}</p>
-                                                <p className="text-xs text-muted-foreground">College: {member.college_name || "N/A"}</p>
-                                                <p className="text-xs text-muted-foreground">Dept: {member.department || "N/A"}</p>
-                                              </div>
-                                              <Button
-                                                variant="ghost"
-                                                size="sm"
-                                                className="h-6 px-2 text-xs text-destructive hover:bg-destructive/10"
-                                                onClick={() => handleRemoveMember(member.id)}
-                                              >
-                                                Remove
-                                              </Button>
-                                            </div>
-                                          ))}
-                                          {(!team.members || team.members.length === 0) && (
-                                            <p className="text-xs text-muted-foreground italic">No members found.</p>
-                                          )}
-                                        </div>
-                                      </div>
-                                    </motion.div>
-                                  </TableCell>
-                                </TableRow>
+                <>
+                  <div className="md:hidden space-y-3">
+                    {teams.map((team: any) => {
+                      const isExpanded = expandedTeamId === team.id;
+                      const isCheckedIn = team.checkin_status === "checked_in";
+                      return (
+                        <div key={team.id} className="rounded-xl bg-background/40 border border-border/50 overflow-hidden">
+                          <div
+                            className="p-3.5 space-y-2.5 cursor-pointer"
+                            onClick={() => setExpandedTeamId(isExpanded ? null : team.id)}
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <p className="font-semibold text-sm truncate">{team.name}</p>
+                                <p className="text-xs text-muted-foreground truncate">{team.hackathons?.name || "Unknown"}</p>
+                              </div>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-8 w-8 text-destructive hover:bg-destructive/10 shrink-0"
+                                onClick={(e) => { e.stopPropagation(); handleDeleteTeam(team.id); }}
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <Badge variant="outline" className="text-[11px]">{team.domains?.name || "Unassigned"}</Badge>
+                              {isCheckedIn ? (
+                                <Badge className="bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 gap-1 text-[11px]">
+                                  <CheckCircle2 className="h-3 w-3" /> Check-In Completed
+                                </Badge>
+                              ) : (
+                                <Badge variant="outline" className="text-amber-400 border-amber-500/30 bg-amber-500/10 gap-1 text-[11px]">
+                                  <Clock className="h-3 w-3" /> Pending
+                                </Badge>
                               )}
-                            </AnimatePresence>
-                          </React.Fragment>
-                        );
-                      })}
-                    </TableBody>
-                  </Table>
-                </div>
+                              <span className="text-xs text-muted-foreground inline-flex items-center gap-1 ml-auto">
+                                {team.members?.length || 0} members
+                                {isExpanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+                              </span>
+                            </div>
+                          </div>
+                          {isExpanded && (
+                            <div className="p-3.5 pt-2 border-t border-border/40 bg-muted/20 space-y-2.5">
+                              {isCheckedIn && (
+                                <p className="text-xs text-emerald-400">
+                                  Checked in {team.checked_in_at ? `on ${new Date(team.checked_in_at).toLocaleString()}` : ""}
+                                  {team.checked_in_by_name ? ` by ${team.checked_in_by_name}${team.checked_in_by_code ? ` (${team.checked_in_by_code})` : ""}` : ""}
+                                </p>
+                              )}
+                              {(team.members || []).map((member: any) => (
+                                <div key={member.id} className="p-2.5 rounded-lg bg-background border border-border/50 flex justify-between items-start gap-2">
+                                  <div className="min-w-0">
+                                    <p className="font-medium text-xs flex items-center gap-1.5 flex-wrap">
+                                      {member.profiles?.full_name}
+                                      {member.is_leader && <Badge className="text-[10px] h-4 px-1">Leader</Badge>}
+                                    </p>
+                                    <p className="text-[11px] text-muted-foreground mt-0.5 break-all">{member.email || "N/A"}</p>
+                                    <p className="text-[11px] text-muted-foreground">{member.country_code} {member.phone || "N/A"} • {member.college_name || "N/A"}</p>
+                                  </div>
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    className="h-6 px-2 text-xs text-destructive hover:bg-destructive/10 shrink-0"
+                                    onClick={() => handleRemoveMember(member.id)}
+                                  >
+                                    Remove
+                                  </Button>
+                                </div>
+                              ))}
+                              {(!team.members || team.members.length === 0) && (
+                                <p className="text-xs text-muted-foreground italic">No members found.</p>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  <div className="hidden md:block rounded-xl overflow-x-auto border border-border/50">
+                    <Table>
+                      <TableHeader>
+                        <TableRow className="bg-muted/50">
+                          <TableHead>Hackathon</TableHead>
+                          <TableHead>Team Name</TableHead>
+                          <TableHead>Domain</TableHead>
+                          <TableHead>Check-In Status</TableHead>
+                          <TableHead>Members</TableHead>
+                          <TableHead className="w-[100px]">Actions</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {teams.map((team: any) => {
+                          const isExpanded = expandedTeamId === team.id;
+                          const isCheckedIn = team.checkin_status === "checked_in";
+                          return (
+                            <React.Fragment key={team.id}>
+                              <TableRow className="hover:bg-muted/30 cursor-pointer" onClick={() => setExpandedTeamId(isExpanded ? null : team.id)}>
+                                <TableCell className="font-medium">{team.hackathons?.name || "Unknown"}</TableCell>
+                                <TableCell>{team.name}</TableCell>
+                                <TableCell>
+                                  <Badge variant="outline">{team.domains?.name || "Unassigned"}</Badge>
+                                </TableCell>
+                                <TableCell>
+                                  {isCheckedIn ? (
+                                    <Badge className="bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 gap-1">
+                                      <CheckCircle2 className="h-3 w-3" /> Check-In Completed
+                                    </Badge>
+                                  ) : (
+                                    <Badge variant="outline" className="text-amber-400 border-amber-500/30 bg-amber-500/10 gap-1">
+                                      <Clock className="h-3 w-3" /> Pending
+                                    </Badge>
+                                  )}
+                                </TableCell>
+                                <TableCell>
+                                  <div className="flex items-center gap-2">
+                                    {team.members?.length || 0}
+                                    {isExpanded ? <ChevronUp className="h-4 w-4 text-muted-foreground" /> : <ChevronDown className="h-4 w-4 text-muted-foreground" />}
+                                  </div>
+                                </TableCell>
+                                <TableCell>
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    className="h-8 w-8 text-destructive hover:bg-destructive/10"
+                                    onClick={(e) => { e.stopPropagation(); handleDeleteTeam(team.id); }}
+                                  >
+                                    <Trash2 className="h-4 w-4" />
+                                  </Button>
+                                </TableCell>
+                              </TableRow>
+                              <AnimatePresence>
+                                {isExpanded && (
+                                  <TableRow>
+                                    <TableCell colSpan={6} className="p-0 border-b-0">
+                                      <motion.div
+                                        initial={{ height: 0, opacity: 0 }}
+                                        animate={{ height: "auto", opacity: 1 }}
+                                        exit={{ height: 0, opacity: 0 }}
+                                        className="overflow-hidden bg-muted/20"
+                                      >
+                                        <div className="p-4 space-y-3">
+                                          <div className="flex flex-wrap items-center justify-between gap-2">
+                                            <h4 className="text-sm font-semibold text-primary">Team Members ({team.members?.length})</h4>
+                                            {isCheckedIn && (
+                                              <p className="text-xs text-emerald-400">
+                                                Checked in {team.checked_in_at ? `on ${new Date(team.checked_in_at).toLocaleString()}` : ""}
+                                                {team.checked_in_by_name ? ` by ${team.checked_in_by_name}${team.checked_in_by_code ? ` (${team.checked_in_by_code})` : ""}` : ""}
+                                              </p>
+                                            )}
+                                          </div>
+                                          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                            {team.members?.map((member: any) => (
+                                              <div key={member.id} className="p-3 rounded-lg bg-background border border-border/50 flex justify-between items-start">
+                                                <div>
+                                                  <p className="font-medium text-sm flex items-center gap-2">
+                                                    {member.profiles?.full_name}
+                                                    {member.is_leader && <Badge className="text-[10px] h-4 px-1">Leader</Badge>}
+                                                  </p>
+                                                  <p className="text-xs text-muted-foreground mt-1">Email: {member.email || "N/A"}</p>
+                                                  <p className="text-xs text-muted-foreground">Phone: {member.country_code} {member.phone || "N/A"}</p>
+                                                  <p className="text-xs text-muted-foreground">College: {member.college_name || "N/A"}</p>
+                                                  <p className="text-xs text-muted-foreground">Dept: {member.department || "N/A"}</p>
+                                                </div>
+                                                <Button
+                                                  variant="ghost"
+                                                  size="sm"
+                                                  className="h-6 px-2 text-xs text-destructive hover:bg-destructive/10"
+                                                  onClick={() => handleRemoveMember(member.id)}
+                                                >
+                                                  Remove
+                                                </Button>
+                                              </div>
+                                            ))}
+                                            {(!team.members || team.members.length === 0) && (
+                                              <p className="text-xs text-muted-foreground italic">No members found.</p>
+                                            )}
+                                          </div>
+                                        </div>
+                                      </motion.div>
+                                    </TableCell>
+                                  </TableRow>
+                                )}
+                              </AnimatePresence>
+                            </React.Fragment>
+                          );
+                        })}
+                      </TableBody>
+                    </Table>
+                  </div>
+                </>
               )}
             </CardContent>
           </Card>

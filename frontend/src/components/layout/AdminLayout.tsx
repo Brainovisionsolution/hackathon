@@ -151,11 +151,11 @@ function AdminTopbar() {
   };
 
   return (
-    <header className="h-14 border-b border-primary/20 flex items-center justify-between px-4 bg-card/40 backdrop-blur-md sticky top-0 z-20">
-      <div className="flex items-center gap-3">
-        <SidebarTrigger className="text-muted-foreground hover:text-foreground" />
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-primary/10 text-primary border border-primary/20">
-          <ShieldCheck className="h-3.5 w-3.5" /> Admin Dashboard
+    <header className="h-14 border-b border-primary/20 flex items-center justify-between px-3 sm:px-4 bg-card/40 backdrop-blur-md sticky top-0 z-20 gap-2">
+      <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+        <SidebarTrigger className="text-muted-foreground hover:text-foreground shrink-0" />
+        <span className="inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-0.5 rounded-full text-[11px] sm:text-xs font-medium bg-primary/10 text-primary border border-primary/20 truncate">
+          <ShieldCheck className="h-3.5 w-3.5 shrink-0" /> <span className="truncate">Admin Dashboard</span>
         </span>
       </div>
 
@@ -199,7 +199,7 @@ export function AdminLayout({ children }: AdminLayoutProps) {
         <AdminSidebar />
         <div className="flex-1 flex flex-col min-w-0">
           <AdminTopbar />
-          <main className="flex-1 p-6 overflow-auto">
+          <main className="flex-1 p-3 sm:p-4 md:p-6 overflow-x-hidden overflow-y-auto">
             {children}
           </main>
         </div>

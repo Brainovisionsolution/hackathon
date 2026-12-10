@@ -264,7 +264,7 @@ export default function AdminHackathons() {
           <Label>Instructions</Label>
           <Textarea value={instructions} onChange={(e) => setInstructions(e.target.value)} placeholder="Instructions for participants..." className="bg-background/50 border-border/50" />
         </div>
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="space-y-2">
             <Label>Hackathon Start Time</Label>
             <Input type="datetime-local" value={startDate} onChange={(e) => handleStartDateChange(e.target.value)} className="bg-background/50 border-border/50" />
@@ -281,7 +281,7 @@ export default function AdminHackathons() {
 
         {/* Default Phases Auto-Allocation Section */}
         <div className="p-4 rounded-xl bg-background/30 border border-primary/20 space-y-3">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
               <h4 className="text-sm font-semibold text-primary">Default Phases & Auto Timing Allocation</h4>
               <p className="text-xs text-muted-foreground">Select default phases to auto-generate and schedule sequentially from Start Time.</p>
@@ -302,7 +302,7 @@ export default function AdminHackathons() {
               {defaultPhases.map((p, idx) => {
                 const calc = calculatedPhases.find((cp) => cp.id === p.id);
                 return (
-                  <div key={p.id} className="flex items-center justify-between p-2.5 rounded-lg bg-background/50 border border-border/30 text-xs">
+                  <div key={p.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 rounded-lg bg-background/50 border border-border/30 text-xs">
                     <div className="flex items-center gap-2 flex-1">
                       <input
                         type="checkbox"
@@ -313,7 +313,7 @@ export default function AdminHackathons() {
                       <span className={`font-medium ${p.enabled ? "" : "line-through text-muted-foreground"}`}>{p.name}</span>
                     </div>
                     {p.enabled && (
-                      <div className="flex items-center gap-3">
+                      <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                         <div className="flex items-center gap-1">
                           <span className="text-muted-foreground">Duration:</span>
                           <Input
@@ -340,7 +340,7 @@ export default function AdminHackathons() {
           )}
         </div>
 
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="space-y-2">
             <Label>Winner Count</Label>
             <Input type="number" value={winnerCount} onChange={(e) => setWinnerCount(Number(e.target.value))} min={1} max={20} className="bg-background/50 border-border/50" />
@@ -443,7 +443,7 @@ export default function AdminHackathons() {
             {hackathons.map((hack, i) => (
               <motion.div key={hack.id} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.05 }}>
                 <Card className="glass-card-hover">
-                  <CardContent className="flex items-center justify-between p-6">
+                  <CardContent className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 sm:p-6">
                     <div>
                       <h3 className="text-lg font-semibold">{hack.name}</h3>
                       <p className="text-sm text-muted-foreground">

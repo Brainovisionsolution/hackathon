@@ -60,11 +60,11 @@ export function CountdownTimer({ targetDate, label, compact }: CountdownTimerPro
       {time.expired ? (
         <p className="text-sm font-medium text-destructive">Time's up!</p>
       ) : (
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-1.5 sm:gap-2">
           {blocks.map((b) => (
             <motion.div
               key={b.label}
-              className={`flex flex-col items-center justify-center rounded-xl px-3 py-2 min-w-[52px] ${
+              className={`flex flex-col items-center justify-center rounded-xl px-2 sm:px-3 py-1.5 sm:py-2 min-w-[44px] sm:min-w-[52px] ${
                 isUrgent
                   ? "bg-destructive/10 border border-destructive/30"
                   : "bg-background/40 border border-border/30"
@@ -72,7 +72,7 @@ export function CountdownTimer({ targetDate, label, compact }: CountdownTimerPro
               animate={isUrgent ? { scale: [1, 1.02, 1] } : {}}
               transition={{ repeat: Infinity, duration: 1 }}
             >
-              <span className={`text-lg font-bold font-mono ${isUrgent ? "text-destructive" : "gradient-text"}`}>
+              <span className={`text-base sm:text-lg font-bold font-mono ${isUrgent ? "text-destructive" : "gradient-text"}`}>
                 {String(b.value).padStart(2, "0")}
               </span>
               <span className="text-[10px] text-muted-foreground">{b.label}</span>

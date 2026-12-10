@@ -151,7 +151,7 @@ export default function AdminDashboard() {
           </motion.div>
         )}
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4">
+        <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3 sm:gap-4">
           {[
             { title: "Hackathons", value: String(hackathons?.length || 0), icon: Zap, subtitle: `${(hackathons || []).filter((h: any) => h.is_active).length} active` },
             { title: "Total Teams", value: String(allTeams.length), icon: Users, subtitle: `${domains?.length || 0} domains` },
@@ -190,7 +190,7 @@ export default function AdminDashboard() {
                 Real-time check-in updates marked by organizers when teams arrive at the hackathon.
               </p>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Button
                 size="sm"
                 variant={checkinFilter === "all" ? "default" : "outline"}
@@ -223,60 +223,99 @@ export default function AdminDashboard() {
                 No teams match the selected check-in filter.
               </p>
             ) : (
-              <div className="rounded-xl overflow-hidden border border-border/50">
-                <Table>
-                  <TableHeader>
-                    <TableRow className="bg-muted/50">
-                      <TableHead>Team Name</TableHead>
-                      <TableHead>Hackathon</TableHead>
-                      <TableHead>Domain</TableHead>
-                      <TableHead>Members</TableHead>
-                      <TableHead>Check-In Status</TableHead>
-                      <TableHead>Checked In By</TableHead>
-                      <TableHead>Checked In Time</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {visibleCheckinTeams.map((team: any) => {
-                      const isCheckedIn = team.checkin_status === "checked_in";
-                      return (
-                        <TableRow key={team.id} className="hover:bg-muted/30">
-                          <TableCell className="font-medium">{team.name}</TableCell>
-                          <TableCell className="text-xs text-muted-foreground">{team.hackathons?.name || "Unknown"}</TableCell>
-                          <TableCell>
-                            <Badge variant="outline">{team.domains?.name || "Unassigned"}</Badge>
-                          </TableCell>
-                          <TableCell className="text-xs">{team.members?.length || 0}</TableCell>
-                          <TableCell>
-                            {isCheckedIn ? (
-                              <Badge className="bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 gap-1">
-                                <CheckCircle2 className="h-3 w-3" /> Check-In Completed
-                              </Badge>
-                            ) : (
-                              <Badge variant="outline" className="text-amber-400 border-amber-500/30 bg-amber-500/10 gap-1">
-                                <Clock className="h-3 w-3" /> Pending
-                              </Badge>
-                            )}
-                          </TableCell>
-                          <TableCell className="text-xs text-muted-foreground">
-                            {team.checked_in_by_name ? (
-                              <span>
-                                {team.checked_in_by_name}
-                                {team.checked_in_by_code ? ` (${team.checked_in_by_code})` : ""}
-                              </span>
-                            ) : (
-                              "—"
-                            )}
-                          </TableCell>
-                          <TableCell className="text-xs text-muted-foreground">
-                            {team.checked_in_at ? new Date(team.checked_in_at).toLocaleString() : "—"}
-                          </TableCell>
-                        </TableRow>
-                      );
-                    })}
-                  </TableBody>
-                </Table>
-              </div>
+              <>
+                <div className="md:hidden space-y-3">
+                  {visibleCheckinTeams.map((team: any) => {
+                    const isCheckedIn = team.checkin_status === "checked_in";
+                    return (
+                      <div key={team.id} className="p-3.5 rounded-xl bg-background/40 border border-border/50 space-y-2">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="font-semibold text-sm truncate">{team.name}</p>
+                            <p className="text-xs text-muted-foreground truncate">{team.hackathons?.name || "Unknown"}</p>
+                          </div>
+                          {isCheckedIn ? (
+                            <Badge className="bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 gap-1 shrink-0 text-[11px]">
+                              <CheckCircle2 className="h-3 w-3" /> Checked In
+                            </Badge>
+                          ) : (
+                            <Badge variant="outline" className="text-amber-400 border-amber-500/30 bg-amber-500/10 gap-1 shrink-0 text-[11px]">
+                              <Clock className="h-3 w-3" /> Pending
+                            </Badge>
+                          )}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                          <Badge variant="outline" className="text-[11px]">{team.domains?.name || "Unassigned"}</Badge>
+                          <span>{team.members?.length || 0} members</span>
+                        </div>
+                        {isCheckedIn && (
+                          <p className="text-[11px] text-muted-foreground">
+                            {team.checked_in_by_name
+                              ? `By ${team.checked_in_by_name}${team.checked_in_by_code ? ` (${team.checked_in_by_code})` : ""}`
+                              : "Checked in"}
+                            {team.checked_in_at ? ` • ${new Date(team.checked_in_at).toLocaleString()}` : ""}
+                          </p>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div className="hidden md:block rounded-xl overflow-x-auto border border-border/50">
+                  <Table>
+                    <TableHeader>
+                      <TableRow className="bg-muted/50">
+                        <TableHead>Team Name</TableHead>
+                        <TableHead>Hackathon</TableHead>
+                        <TableHead>Domain</TableHead>
+                        <TableHead>Members</TableHead>
+                        <TableHead>Check-In Status</TableHead>
+                        <TableHead>Checked In By</TableHead>
+                        <TableHead>Checked In Time</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {visibleCheckinTeams.map((team: any) => {
+                        const isCheckedIn = team.checkin_status === "checked_in";
+                        return (
+                          <TableRow key={team.id} className="hover:bg-muted/30">
+                            <TableCell className="font-medium">{team.name}</TableCell>
+                            <TableCell className="text-xs text-muted-foreground">{team.hackathons?.name || "Unknown"}</TableCell>
+                            <TableCell>
+                              <Badge variant="outline">{team.domains?.name || "Unassigned"}</Badge>
+                            </TableCell>
+                            <TableCell className="text-xs">{team.members?.length || 0}</TableCell>
+                            <TableCell>
+                              {isCheckedIn ? (
+                                <Badge className="bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 gap-1">
+                                  <CheckCircle2 className="h-3 w-3" /> Check-In Completed
+                                </Badge>
+                              ) : (
+                                <Badge variant="outline" className="text-amber-400 border-amber-500/30 bg-amber-500/10 gap-1">
+                                  <Clock className="h-3 w-3" /> Pending
+                                </Badge>
+                              )}
+                            </TableCell>
+                            <TableCell className="text-xs text-muted-foreground">
+                              {team.checked_in_by_name ? (
+                                <span>
+                                  {team.checked_in_by_name}
+                                  {team.checked_in_by_code ? ` (${team.checked_in_by_code})` : ""}
+                                </span>
+                              ) : (
+                                "—"
+                              )}
+                            </TableCell>
+                            <TableCell className="text-xs text-muted-foreground">
+                              {team.checked_in_at ? new Date(team.checked_in_at).toLocaleString() : "—"}
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })}
+                    </TableBody>
+                  </Table>
+                </div>
+              </>
             )}
           </CardContent>
         </Card>

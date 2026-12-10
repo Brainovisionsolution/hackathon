@@ -221,12 +221,12 @@ export default function StudentTeam() {
   return (
     <DashboardLayout>
       <div className="space-y-6 max-w-3xl">
-        <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="flex items-center justify-between">
+        <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="text-2xl font-bold">My Team</h1>
             <p className="text-muted-foreground text-sm">Manage your team members.</p>
             {hasMultipleHackathons && (
-              <div className="mt-2 w-64">
+              <div className="mt-2 w-full sm:w-64">
                 <Select value={selectedHackathonId || ""} onValueChange={setSelectedHackathonId}>
                   <SelectTrigger className="bg-background/50 border-border/50 rounded-xl">
                     <SelectValue placeholder="Select hackathon" />
@@ -339,7 +339,7 @@ export default function StudentTeam() {
                     initial={{ opacity: 0, x: -12 }}
                     animate={{ opacity: 1, x: 0 }}
                     transition={{ delay: i * 0.05 }}
-                    className="flex items-center justify-between p-3 rounded-xl bg-background/30 border border-border/30"
+                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-xl bg-background/30 border border-border/30"
                   >
                     <div className="flex items-center gap-3">
                       <Avatar className="h-9 w-9">

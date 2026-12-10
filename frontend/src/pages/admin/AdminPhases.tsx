@@ -314,7 +314,7 @@ export default function AdminPhases() {
                   <Label>Max Marks</Label>
                   <Input type="number" value={maxMarks} onChange={(e) => setMaxMarks(Number(e.target.value))} className="bg-background/50 border-border/50 w-24" />
                 </div>
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <Label>Start Date</Label>
                     <Input type="datetime-local" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="bg-background/50 border-border/50" />
@@ -360,7 +360,7 @@ export default function AdminPhases() {
               .map((phase: any, i: number) => (
               <motion.div key={phase.id} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.05 }}>
                 <Card className="glass-card-hover">
-                  <CardContent className="flex items-center justify-between flex-wrap gap-3 p-6">
+                  <CardContent className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 sm:p-6">
                     <div className="flex items-center gap-4">
                       <Timer className="h-5 w-5 text-primary" />
                       <div>
@@ -384,7 +384,7 @@ export default function AdminPhases() {
                         </p>
                       </div>
                     </div>
-                    <div className="flex items-center gap-3">
+                    <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                       <Button
                         size="sm"
                         variant="outline"

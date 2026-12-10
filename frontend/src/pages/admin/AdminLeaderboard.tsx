@@ -142,7 +142,7 @@ export default function AdminLeaderboard() {
           <div className="flex gap-2 flex-wrap">
             {hackathons && hackathons.length > 1 && (
               <Select value={hackathonId} onValueChange={setSelectedHackathon}>
-                <SelectTrigger className="w-48 bg-background/50 border-border/50 rounded-xl">
+                <SelectTrigger className="w-full sm:w-48 bg-background/50 border-border/50 rounded-xl">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent className="glass-card">
@@ -286,7 +286,7 @@ export default function AdminLeaderboard() {
               Auto Integrated Score across all rounds & jury: <strong>{editTeam?.calculated_score ?? 0}</strong>.
               Leave fields blank to rely on the automatic value.
             </p>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label className="text-xs">Manual Final Score</Label>
                 <Input

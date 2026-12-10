@@ -74,9 +74,9 @@ export default function TimerPage() {
   }
 
   const renderTimerBlock = (label: string, value: number) => (
-    <div className="flex flex-col items-center bg-background/50 border border-border/50 p-4 rounded-2xl w-24 sm:w-32">
-      <span className="text-4xl sm:text-6xl font-bold font-mono text-primary">{value.toString().padStart(2, "0")}</span>
-      <span className="text-xs sm:text-sm text-muted-foreground uppercase tracking-wider mt-2">{label}</span>
+    <div className="flex flex-col items-center bg-background/50 border border-border/50 p-2.5 sm:p-4 rounded-2xl w-16 sm:w-24 md:w-32">
+      <span className="text-2xl sm:text-4xl md:text-6xl font-bold font-mono text-primary">{value.toString().padStart(2, "0")}</span>
+      <span className="text-[10px] sm:text-xs md:text-sm text-muted-foreground uppercase tracking-wider mt-1 sm:mt-2">{label}</span>
     </div>
   );
 
@@ -85,18 +85,18 @@ export default function TimerPage() {
       <div className="absolute top-1/4 left-1/4 w-[500px] h-[500px] bg-primary/10 rounded-full blur-[100px] -z-10" />
       <div className="absolute bottom-1/4 right-1/4 w-[400px] h-[400px] bg-neon-blue/10 rounded-full blur-[100px] -z-10" />
 
-      <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.5 }} className="w-full max-w-4xl space-y-12">
-        <div className="text-center space-y-4">
-          <h1 className="text-5xl sm:text-7xl font-black bg-gradient-to-r from-primary to-neon-blue bg-clip-text text-transparent">
+      <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.5 }} className="w-full max-w-4xl space-y-8 sm:space-y-12">
+        <div className="text-center space-y-3 sm:space-y-4">
+          <h1 className="text-3xl sm:text-5xl md:text-7xl font-black bg-gradient-to-r from-primary to-neon-blue bg-clip-text text-transparent break-words">
             {activeHackathon.name}
           </h1>
-          <p className="text-xl text-muted-foreground tracking-wide">Global Countdown</p>
+          <p className="text-base sm:text-xl text-muted-foreground tracking-wide">Global Countdown</p>
         </div>
 
         {!!activeHackathon.timer_enabled && activeHackathon.end_date && (
-          <div className="space-y-6">
-            <h2 className="text-center text-xl font-medium text-foreground/80">Hackathon Ends In</h2>
-            <div className="flex justify-center gap-4 flex-wrap">
+          <div className="space-y-4 sm:space-y-6">
+            <h2 className="text-center text-base sm:text-xl font-medium text-foreground/80">Hackathon Ends In</h2>
+            <div className="flex justify-center gap-2 sm:gap-4 flex-wrap">
               {renderTimerBlock("Days", hackathonTime.days)}
               {renderTimerBlock("Hours", hackathonTime.hours)}
               {renderTimerBlock("Minutes", hackathonTime.minutes)}
@@ -110,7 +110,7 @@ export default function TimerPage() {
             <h2 className="text-center text-xl font-medium text-foreground/80">
               Phase: <span className="text-primary font-bold">{activePhase.name}</span> Ends In
             </h2>
-            <div className="flex justify-center gap-4 flex-wrap scale-90 sm:scale-100 origin-top">
+            <div className="flex justify-center gap-2 sm:gap-4 flex-wrap">
               {renderTimerBlock("Days", phaseTime.days)}
               {renderTimerBlock("Hours", phaseTime.hours)}
               {renderTimerBlock("Minutes", phaseTime.minutes)}

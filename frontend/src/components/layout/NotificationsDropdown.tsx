@@ -32,7 +32,7 @@ export function NotificationsDropdown() {
           )}
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-80 glass-card p-0">
+      <PopoverContent align="end" className="w-[calc(100vw-1.5rem)] sm:w-80 glass-card p-0">
         <div className="p-3 border-b border-border/30">
           <h3 className="text-sm font-semibold">Notifications</h3>
         </div>

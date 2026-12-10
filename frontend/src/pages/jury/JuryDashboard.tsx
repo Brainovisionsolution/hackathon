@@ -42,7 +42,7 @@ export default function JuryDashboard() {
         </motion.div>
 
         {/* Stats */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
           {[
             { title: "Assigned Teams", value: String(totalTeams), icon: Users, subtitle: "Teams to evaluate", color: "text-primary" },
             { title: "Pending Slot Reviews", value: String(totalPending), icon: ClipboardCheck, subtitle: "Slots awaiting your marks", color: "text-warning" },
@@ -99,7 +99,7 @@ export default function JuryDashboard() {
         {/* Assigned teams overview */}
         <motion.div {...fadeIn} transition={{ delay: 0.3 }}>
           <Card className="glass-card">
-            <CardHeader className="flex flex-row items-center justify-between">
+            <CardHeader className="flex flex-wrap flex-row items-center justify-between gap-2">
               <CardTitle className="text-lg">My Assigned Teams</CardTitle>
               <Link to="/jury/evaluations">
                 <Button variant="outline" size="sm" className="rounded-xl gap-1.5 border-border/50">
@@ -121,8 +121,8 @@ export default function JuryDashboard() {
                     const phasesTotal = evaluables.length;
                     return (
                       <Link to={`/jury/evaluations`} key={team.team_id}>
-                        <div className="flex items-center justify-between p-3 rounded-xl bg-background/30 border border-border/30 hover:border-primary/30 transition-colors cursor-pointer">
-                          <div className="flex items-center gap-3">
+                        <div className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl bg-background/30 border border-border/30 hover:border-primary/30 transition-colors cursor-pointer">
+                          <div className="flex items-center gap-3 min-w-0">
                             <div className="h-8 w-8 rounded-full bg-primary/20 flex items-center justify-center shrink-0">
                               <span className="text-xs font-bold text-primary">{team.team_name.charAt(0)}</span>
                             </div>

@@ -336,7 +336,7 @@ export default function StudentDashboard() {
               Everything for your hackathon journey — before, during, and after — right in one dashboard.
             </p>
             {hasMultipleHackathons && (
-              <div className="mt-2 w-64">
+              <div className="mt-2 w-full sm:w-64">
                 <Select value={selectedHackathonId || ""} onValueChange={setSelectedHackathonId}>
                   <SelectTrigger className="bg-background/50 border-border/50 rounded-xl">
                     <SelectValue placeholder="Select hackathon" />
@@ -352,7 +352,7 @@ export default function StudentDashboard() {
             )}
           </div>
 
-          <div className="flex items-center gap-2 bg-background/40 p-1 rounded-xl border border-border/40 w-fit">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 bg-background/40 p-1 rounded-xl border border-border/40 w-full sm:w-fit">
             {(["before", "during", "after"] as JourneyStage[]).map((stage) => (
               <Button
                 key={stage}
@@ -371,7 +371,7 @@ export default function StudentDashboard() {
         </motion.div>
 
         {/* Top Stats */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
           {[
             { title: "Team", value: teamName, icon: Users, subtitle: domainName },
             { title: "Current Slot", value: activeSlot?.name || nextSlot?.name || "—", icon: Clock, subtitle: activeSlot ? "Live / Active Now" : nextSlot ? "Next Up" : "Schedule complete" },
